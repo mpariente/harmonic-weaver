@@ -5,8 +5,12 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const isGitHubActions = process.env.GITHUB_ACTIONS === 'true';
+const repoName = process.env.GITHUB_REPOSITORY?.split('/')[1];
+const base = isGitHubActions && repoName ? `/${repoName}/` : '/';
 
 export default defineConfig({
+    base,
     plugins: [
         react(),
         VitePWA({
@@ -20,8 +24,8 @@ export default defineConfig({
                 background_color: '#020617',
                 display: 'standalone',
                 orientation: 'portrait',
-                start_url: '/',
-                scope: '/',
+                start_url: base,
+                scope: base,
                 icons: [
                     {
                         src: 'icon.svg',
