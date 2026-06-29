@@ -1,12 +1,4 @@
-/**
- * Local persistence layer that mimics the Base44 SDK entity API
- * (.list(), .create(), .update(), .delete()) over IndexedDB.
- *
- * Each entity is a JS object kept in its own object store. The shape is
- * intentionally compatible with the original schema in
- * base44/entities/ChordProgression.jsonc so a future cloud adapter can
- * drop in without UI changes.
- */
+// IndexedDB persistence layer. Each entity gets its own object store.
 import { openDB } from 'idb';
 
 const DB_NAME = 'harmony-weaver';

@@ -13,7 +13,6 @@ A local-first React PWA for generating jazz chord progressions.
 
 ## Key design decisions
 
-- **Local-first**: all data lives in IndexedDB via `src/api/entities.js`. The API surface (`.list()`, `.create()`, `.update()`, `.delete()`) intentionally mirrors the original Base44 cloud SDK so a future cloud adapter can drop in without touching UI code.
 - **Single page**: one route (`/`), one page component (`src/pages/ChordGenerator.jsx`).
 - **Music theory logic** is isolated in `src/lib/musicTheory.js` — constants and pure generation functions live there, not in components.
 
