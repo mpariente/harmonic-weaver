@@ -1,6 +1,7 @@
 #env
 .env
 .env.*
+*mp3
 
 # Logs
 /logs

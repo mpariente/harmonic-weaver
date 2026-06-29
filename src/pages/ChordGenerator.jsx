@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/use-toast';
 import { Music, Sparkles, Save, Shuffle, ChevronDown } from 'lucide-react';
-import { buildShareUrl, decodeProgressionFromHash } from '@/lib/sharing';
+import { buildShareUrl, buildIRealUrl, decodeProgressionFromHash } from '@/lib/sharing';
 import { CHORD_GROUPS, buildProgression, normalizeProgression } from '@/lib/musicTheory';
 import { extractChordRoot, scheduleBassNote } from '@/lib/audioEngine';
 import useMetronome from '@/hooks/useMetronome';
@@ -331,6 +331,24 @@ export default function ChordGenerator() {
         }
     };
 
+    const handleExportIReal = () => {
+        if (currentProgression.length === 0) return;
+        const url = buildIRealUrl({
+            name: progressionName,
+            key: selectedKey,
+            chords: currentProgression
+        });
+        if (!url) return;
+        // Trigger the custom-scheme link so iReal Pro picks it up.
+        const a = document.createElement('a');
+        a.href = url;
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        toast({ title: 'Opening in iReal Pro', description: 'If nothing happens, make sure iReal Pro is installed.' });
+    };
+
     const handlePlaySaved = (progression) => {
         stopPlayback();
         setCurrentProgression(normalizeProgression(progression.chords));
@@ -479,6 +497,7 @@ export default function ChordGenerator() {
                             onSave={() => setShowSaveDialog(true)}
                             onCopy={handleCopyProgression}
                             onShare={handleShareProgression}
+                            onExportIReal={handleExportIReal}
                             currentBarIndex={currentBarIndex}
                             currentSubChordIndex={currentSubChordIndex}
                             bassEnabled={bassEnabled}

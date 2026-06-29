@@ -88,3 +88,43 @@ export function buildShareUrl(progression) {
     const { origin, pathname } = window.location;
     return `${origin}${pathname}${encodeProgressionToHash(progression)}`;
 }
+
+// --- iReal Pro export -------------------------------------------------------
+// Builds an `irealbook://` URL in the open (non-obfuscated) format that the
+// iReal Pro app can import directly. See the debug notes: the composer field
+// must never be empty, and the `#` in chords like F#7 must be escaped so it
+// isn't treated as a URL fragment.
+
+// App uses Unicode music glyphs; iReal Pro expects ASCII chord shorthand.
+function chordToIReal(chord) {
+    return chord
+        .replace(/♭/g, 'b')   // flats:  B♭ -> Bb, 7♭9 -> 7b9
+        .replace(/−/g, '-')   // minor:  C−7 -> C-7 (U+2212 minus sign)
+        .replace(/Δ/g, '^')   // major7: CΔ7 -> C^7
+        .replace(/ø/g, 'h')   // half-diminished: Cø7 -> Ch7
+        .replace(/°/g, 'o');  // diminished: C°7 -> Co7
+}
+
+export function buildIRealUrl({ name, key, chords }) {
+    if (!Array.isArray(chords) || chords.length === 0) return null;
+
+    const title = (name && name.trim()) || 'Harmony Weaver Progression';
+    const composer = 'Unknown'; // MUST NOT be empty or iReal Pro silently skips import
+    const style = 'Medium Swing';
+    const irealKey = key && key !== 'none' ? key.replace(/♭/g, 'b') : 'C';
+
+    // Each bar becomes one measure; a two-chord bar is two space-separated chords.
+    const measures = chords.map(bar => bar.map(chordToIReal).join(' '));
+
+    let body = '{T44*A';
+    measures.forEach((measure, i) => {
+        if (i > 0) body += '|';
+        body += `${measure} `;
+        // Cosmetic row break every 4 bars to mirror the on-screen layout.
+        if ((i + 1) % 4 === 0 && i < measures.length - 1) body += 'Y';
+    });
+    body += 'Z';
+
+    const enc = encodeURIComponent;
+    return `irealbook://${enc(title)}=${enc(composer)}=${enc(style)}=${enc(irealKey)}=n=${enc(body)}`;
+}

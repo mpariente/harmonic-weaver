@@ -2,7 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Play, Pause, Save, Copy, Share2, Repeat2 } from 'lucide-react';
+import { Play, Pause, Save, Copy, Share2, Repeat2, ExternalLink } from 'lucide-react';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { BASS_VOICES } from '@/lib/audioEngine';
 
@@ -51,6 +51,7 @@ export default function ProgressionDisplay({
     onSave,
     onCopy,
     onShare,
+    onExportIReal,
     currentBarIndex = -1,
     currentSubChordIndex = 0,
     bassEnabled = false,
@@ -165,6 +166,18 @@ export default function ProgressionDisplay({
                         >
                             <Share2 className="w-4 h-4 md:mr-2" />
                             <span className="hidden md:inline">Share</span>
+                        </Button>
+                    )}
+                    {onExportIReal && (
+                        <Button
+                            onClick={onExportIReal}
+                            variant="outline"
+                            className="border-slate-600 text-slate-200 hover:bg-slate-700 px-3 md:px-4"
+                            size="sm"
+                            title="Open in iReal Pro"
+                        >
+                            <ExternalLink className="w-4 h-4 md:mr-2" />
+                            <span className="hidden md:inline">iReal Pro</span>
                         </Button>
                     )}
                     <Button
