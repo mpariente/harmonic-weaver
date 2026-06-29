@@ -59,6 +59,8 @@ export default function ChordGenerator() {
     const stopMetronomeRef = useRef(null);
     const isInfiniteModeRef = useRef(false);
     const genParamsRef = useRef({});
+    const windowSizeRef = useRef(0);       // fixed bar count that triggers the shift
+    const lookaheadAppendedRef = useRef(false); // whether we've appended the lookahead chunk
 
     useEffect(() => { progressionRef.current = currentProgression; }, [currentProgression]);
     useEffect(() => { bassEnabledRef.current = bassEnabled; }, [bassEnabled]);
@@ -84,12 +86,14 @@ export default function ChordGenerator() {
             if (!isPlayingRef.current) return;
             const barInProg = bar - playbackStartBarRef.current;
 
-            if (barInProg >= prog.length) {
+            if (barInProg >= windowSizeRef.current) {
                 if (isInfiniteModeRef.current) {
-                    // Roll the window: drop oldest 4 bars, generate 4 new ones
+                    // Roll: drop oldest 4 bars (already played), append 4 new as next lookahead.
+                    // prog may already be windowSize+4 (lookahead visible), so slice(4) restores
+                    // it to windowSize, then adding nextChunk keeps it at windowSize+4.
                     const params = genParamsRef.current;
-                    const newChunk = buildProgression({ ...params, sequenceLength: 4 });
-                    const newProg = [...prog.slice(4), ...newChunk];
+                    const nextChunk = buildProgression({ ...params, sequenceLength: 4 });
+                    const newProg = [...prog.slice(4), ...nextChunk];
                     playbackStartBarRef.current += 4;
                     progressionRef.current = newProg;
                     setCurrentProgression(newProg);
@@ -109,6 +113,17 @@ export default function ChordGenerator() {
                 setCurrentSubChordIndex(0);
                 stopMetronomeRef.current?.();
                 return;
+            }
+
+            // Lookahead: after the first 4 bars, append the next chunk to the display so the
+            // user can see upcoming chords before they need to play them.
+            if (isInfiniteModeRef.current && barInProg === 4 && !lookaheadAppendedRef.current) {
+                const params = genParamsRef.current;
+                const nextChunk = buildProgression({ ...params, sequenceLength: 4 });
+                const newProg = [...prog, ...nextChunk];
+                progressionRef.current = newProg;
+                setCurrentProgression(newProg);
+                lookaheadAppendedRef.current = true;
             }
 
             setCurrentBarIndex(barInProg);
@@ -243,6 +258,8 @@ export default function ChordGenerator() {
     const startPlayback = () => {
         if (currentProgression.length === 0) return;
         playbackStartBarRef.current = 0;
+        windowSizeRef.current = currentProgression.length;
+        lookaheadAppendedRef.current = false;
         isPlayingRef.current = true;
         setIsPlaying(true);
         setCurrentBarIndex(0);
