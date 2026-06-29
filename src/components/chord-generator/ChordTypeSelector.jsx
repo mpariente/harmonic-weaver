@@ -5,51 +5,12 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TrendingUp } from 'lucide-react';
+import { CHORD_GROUPS, SUB_PROGRESSIONS_LIST } from '@/lib/musicTheory';
 
-const CHORD_GROUPS = {
-    major: {
-        label: 'Major Chords',
-        types: [
-            { id: 'maj', label: 'Major', symbol: 'C' },
-            { id: 'maj7', label: 'Major 7th', symbol: 'CΔ7' },
-            { id: '7', label: 'Dominant 7th', symbol: 'C7' },
-            { id: '7alt', label: 'Dominant 7th Alt', symbol: 'C7alt' },
-            { id: '9', label: 'Dominant 9th', symbol: 'C9' },
-            { id: '13', label: 'Dominant 13th', symbol: 'C13' },
-            { id: 'b9', label: 'Dominant 7♭9', symbol: 'C7♭9' }
-        ]
-    },
-    minor: {
-        label: 'Minor Chords',
-        types: [
-            { id: 'min', label: 'Minor', symbol: 'C−' },
-            { id: 'min7', label: 'Minor 7th', symbol: 'C−7' },
-            { id: 'b5', label: 'Half-Diminished', symbol: 'Cø7' }
-        ]
-    },
-    others: {
-        label: 'Other Chords',
-        types: [
-            { id: 'dim', label: 'Diminished', symbol: 'C°7' },
-            { id: 'aug', label: 'Augmented', symbol: 'C+' },
-            { id: 'sus4', label: 'Suspended 4th', symbol: 'Csus' }
-        ]
-    }
-};
-
-const SUB_PROGRESSIONS = [
-    { id: 'ii-V-I', label: 'ii−7 V7 IΔ7', description: 'Classic major ii-V-I' },
-    { id: 'ii-V', label: 'ii−7 V7', description: 'ii-V cadence' },
-    { id: 'ii-V-i', label: 'iiø7 V7alt i−7', description: 'Minor ii-V-i' },
-    { id: 'IV-VII-I', label: 'IV−7 bVII7 IΔ7', description: 'Modal progression' },
-    { id: 'iii-VI-ii-V', label: 'iii−7 VI7 ii−7 V7', description: 'Extended progression' },
-    { id: 'random', label: 'Random', description: 'Random chords only' }
-];
-
-export default function ChordTypeSelector({ 
-    selectedTypes, 
-    onTypeChange, 
-    chordGroupSettings, 
+export default function ChordTypeSelector({
+    selectedTypes,
+    onTypeChange,
+    chordGroupSettings,
     onGroupToggle,
     slashChordSettings,
     onSlashChordChange,
@@ -78,7 +39,7 @@ export default function ChordTypeSelector({
                                     className="data-[state=checked]:bg-amber-500"
                                 />
                             </div>
-                            
+
                             {chordGroupSettings[groupKey] && (
                                 <motion.div
                                     initial={{ opacity: 0, height: 0 }}
@@ -173,9 +134,9 @@ export default function ChordTypeSelector({
                         className="data-[state=checked]:bg-amber-500"
                     />
                 </div>
-                
+
                 <div className="space-y-3 md:space-y-4">
-                    {SUB_PROGRESSIONS.map((subProg, index) => (
+                    {SUB_PROGRESSIONS_LIST.map((subProg, index) => (
                         <motion.div
                             key={subProg.id}
                             initial={{ opacity: 0, x: -20 }}

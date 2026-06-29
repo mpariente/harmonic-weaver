@@ -1,0 +1,191 @@
+export const NOTES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+
+export const CHORD_SYMBOLS = {
+    maj: [''],
+    min: ['−'],
+    maj7: ['Δ7'],
+    '7': ['7'],
+    '7alt': ['7alt'],
+    min7: ['−7'],
+    b5: ['ø7'],
+    dim: ['°7'],
+    aug: ['+'],
+    sus4: ['sus'],
+    '9': ['9'],
+    '13': ['13'],
+    b9: ['7♭9']
+};
+
+export const CHORD_GROUPS = {
+    major: {
+        label: 'Major Chords',
+        types: [
+            { id: 'maj', label: 'Major', symbol: 'C' },
+            { id: 'maj7', label: 'Major 7th', symbol: 'CΔ7' },
+            { id: '7', label: 'Dominant 7th', symbol: 'C7' },
+            { id: '7alt', label: 'Dominant 7th Alt', symbol: 'C7alt' },
+            { id: '9', label: 'Dominant 9th', symbol: 'C9' },
+            { id: '13', label: 'Dominant 13th', symbol: 'C13' },
+            { id: 'b9', label: 'Dominant 7♭9', symbol: 'C7♭9' }
+        ]
+    },
+    minor: {
+        label: 'Minor Chords',
+        types: [
+            { id: 'min', label: 'Minor', symbol: 'C−' },
+            { id: 'min7', label: 'Minor 7th', symbol: 'C−7' },
+            { id: 'b5', label: 'Half-Diminished', symbol: 'Cø7' }
+        ]
+    },
+    others: {
+        label: 'Other Chords',
+        types: [
+            { id: 'dim', label: 'Diminished', symbol: 'C°7' },
+            { id: 'aug', label: 'Augmented', symbol: 'C+' },
+            { id: 'sus4', label: 'Suspended 4th', symbol: 'Csus' }
+        ]
+    }
+};
+
+// Unified sub-progression definitions: UI fields (label, description) + logic fields (pattern, degrees)
+export const SUB_PROGRESSIONS_LIST = [
+    { id: 'ii-V-I',     label: 'ii−7 V7 IΔ7',       description: 'Classic major ii-V-I',  pattern: ['−7', '7', 'Δ7'],       degrees: [2, 5, 1] },
+    { id: 'ii-V',       label: 'ii−7 V7',             description: 'ii-V cadence',           pattern: ['−7', '7'],             degrees: [2, 5] },
+    { id: 'ii-V-i',     label: 'iiø7 V7alt i−7',      description: 'Minor ii-V-i',           pattern: ['ø7', '7alt', '−7'],    degrees: [2, 5, 1] },
+    { id: 'IV-VII-I',   label: 'IV−7 bVII7 IΔ7',      description: 'Modal progression',      pattern: ['−7', '7', 'Δ7'],       degrees: [4, 7, 1] },
+    { id: 'iii-VI-ii-V',label: 'iii−7 VI7 ii−7 V7',   description: 'Extended progression',   pattern: ['−7', '7', '−7', '7'],  degrees: [3, 6, 2, 5] },
+    { id: 'random',     label: 'Random',               description: 'Random chords only' }
+];
+
+// Keyed map for generation logic (excludes 'random' which has no pattern/degrees)
+export const SUB_PROGRESSIONS = Object.fromEntries(
+    SUB_PROGRESSIONS_LIST
+        .filter(p => p.pattern)
+        .map(p => [p.id, { name: p.label, pattern: p.pattern, degrees: p.degrees }])
+);
+
+const INTERVAL_MAPPINGS = {
+    majorThird: {
+        'C': 'E', 'D♭': 'F', 'D': 'F#', 'E♭': 'G', 'E': 'G#', 'F': 'A',
+        'G♭': 'B♭', 'G': 'B', 'A♭': 'C', 'A': 'C#', 'B♭': 'D', 'B': 'D#'
+    },
+    minorThird: {
+        'C': 'E♭', 'D♭': 'E', 'D': 'F', 'E♭': 'G♭', 'E': 'G', 'F': 'A♭',
+        'G♭': 'A', 'G': 'B♭', 'A♭': 'B', 'A': 'C', 'B♭': 'D♭', 'B': 'D'
+    },
+    perfectFifth: {
+        'C': 'G', 'D♭': 'A♭', 'D': 'A', 'E♭': 'B♭', 'E': 'B', 'F': 'C',
+        'G♭': 'D♭', 'G': 'D', 'A♭': 'E♭', 'A': 'E', 'B♭': 'F', 'B': 'F#'
+    },
+    diminishedFifth: {
+        'C': 'G♭', 'D♭': 'G', 'D': 'A♭', 'E♭': 'A', 'E': 'B♭', 'F': 'B',
+        'G♭': 'C', 'G': 'D♭', 'A♭': 'D', 'A': 'E♭', 'B♭': 'E', 'B': 'F'
+    }
+};
+
+export function getIntervalNote(rootNote, interval, chordType) {
+    if (interval === 'third') {
+        const isMinorChord = ['min', 'min7', 'b5', 'dim'].includes(chordType);
+        return isMinorChord
+            ? INTERVAL_MAPPINGS.minorThird[rootNote]
+            : INTERVAL_MAPPINGS.majorThird[rootNote];
+    } else if (interval === 'fifth') {
+        const isDiminishedFifth = ['b5', 'dim'].includes(chordType);
+        return isDiminishedFifth
+            ? INTERVAL_MAPPINGS.diminishedFifth[rootNote]
+            : INTERVAL_MAPPINGS.perfectFifth[rootNote];
+    }
+    return rootNote;
+}
+
+export function generateScale(keyIndex) {
+    const majorScalePattern = [0, 2, 4, 5, 7, 9, 11];
+    return majorScalePattern.map(interval => NOTES[(keyIndex + interval) % 12]);
+}
+
+export function generateRandomChord(availableNotes, selectedTypes, slashChordSettings) {
+    const randomType = selectedTypes[Math.floor(Math.random() * selectedTypes.length)];
+    const randomNote = availableNotes[Math.floor(Math.random() * availableNotes.length)];
+    const randomSymbol = CHORD_SYMBOLS[randomType][0];
+
+    let chord = `${randomNote}${randomSymbol}`;
+
+    const availableSlashOptions = Object.keys(slashChordSettings).filter(key => slashChordSettings[key]);
+    if (availableSlashOptions.length > 1 && Math.random() < 0.2) {
+        const slashOptions = availableSlashOptions.filter(opt => opt !== 'root');
+        if (slashOptions.length > 0) {
+            const randomSlashType = slashOptions[Math.floor(Math.random() * slashOptions.length)];
+            const intervalNote = getIntervalNote(randomNote, randomSlashType, randomType);
+            if (intervalNote) chord += `/${intervalNote}`;
+        }
+    }
+
+    return chord;
+}
+
+export function generateSubProgression(subType, startingKey) {
+    const template = SUB_PROGRESSIONS[subType];
+    if (!template) return [];
+
+    const keyIndex = NOTES.indexOf(startingKey);
+    const scale = generateScale(keyIndex);
+    const progression = [];
+
+    template.degrees.forEach((degree, index) => {
+        let noteIndex;
+        if (subType === 'IV-VII-I' && degree === 7) {
+            // bVII: minor seventh from root (10 semitones)
+            noteIndex = (keyIndex + 10) % 12;
+        } else {
+            noteIndex = NOTES.indexOf(scale[degree - 1]);
+        }
+        progression.push(`${NOTES[noteIndex]}${template.pattern[index]}`);
+    });
+
+    return progression;
+}
+
+export function buildProgression({ selectedTypes, subProgressionSettings, sequenceLength, selectedKey, slashChordSettings }) {
+    const availableNotes = selectedKey === 'none'
+        ? NOTES
+        : generateScale(NOTES.indexOf(selectedKey));
+
+    const enabledSubProgressions = Object.keys(subProgressionSettings).filter(
+        key => subProgressionSettings[key] && key !== 'random'
+    );
+
+    const progression = [];
+
+    if (subProgressionSettings.random) {
+        for (let i = 0; i < sequenceLength; i++) {
+            if (selectedTypes.length > 0) {
+                progression.push(generateRandomChord(availableNotes, selectedTypes, slashChordSettings));
+            }
+        }
+    } else if (enabledSubProgressions.length > 0) {
+        let remainingChords = sequenceLength;
+        while (remainingChords > 0) {
+            if (remainingChords >= 2 && Math.random() < 0.4) {
+                const subType = enabledSubProgressions[Math.floor(Math.random() * enabledSubProgressions.length)];
+                const startKey = availableNotes[Math.floor(Math.random() * availableNotes.length)];
+                const subProg = generateSubProgression(subType, startKey);
+                const toAdd = Math.min(subProg.length, remainingChords);
+                progression.push(...subProg.slice(0, toAdd));
+                remainingChords -= toAdd;
+            } else {
+                if (selectedTypes.length > 0) {
+                    progression.push(generateRandomChord(availableNotes, selectedTypes, slashChordSettings));
+                }
+                remainingChords--;
+            }
+        }
+    } else {
+        for (let i = 0; i < sequenceLength; i++) {
+            if (selectedTypes.length > 0) {
+                progression.push(generateRandomChord(availableNotes, selectedTypes, slashChordSettings));
+            }
+        }
+    }
+
+    return progression;
+}

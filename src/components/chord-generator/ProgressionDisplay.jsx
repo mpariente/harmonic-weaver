@@ -3,20 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Play, Pause, Save, Copy, Share2 } from 'lucide-react';
-
-const useIsMobile = (breakpoint = 768) => {
-    const [isMobile, setIsMobile] = React.useState(() =>
-        typeof window === 'undefined' ? false : window.innerWidth < breakpoint
-    );
-    React.useEffect(() => {
-        const mq = window.matchMedia(`(max-width: ${breakpoint - 1}px)`);
-        const update = () => setIsMobile(mq.matches);
-        update();
-        mq.addEventListener('change', update);
-        return () => mq.removeEventListener('change', update);
-    }, [breakpoint]);
-    return isMobile;
-};
+import { useIsMobile } from '@/hooks/useIsMobile';
 
 const formatChord = (chord) => {
     // Handle slash chords

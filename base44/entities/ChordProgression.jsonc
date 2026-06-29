@@ -1,0 +1,56 @@
+{
+  "name": "ChordProgression",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name of the chord progression"
+    },
+    "chords": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Array of chord symbols in the progression"
+    },
+    "key": {
+      "type": "string",
+      "description": "Key signature of the progression"
+    },
+    "tempo": {
+      "type": "number",
+      "default": 120,
+      "description": "Tempo in BPM"
+    },
+    "chord_types_used": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Types of chords included in this progression"
+    },
+    "preset_category": {
+      "type": "string",
+      "enum": [
+        "jazz",
+        "pop",
+        "rock",
+        "classical",
+        "blues",
+        "custom"
+      ],
+      "default": "custom",
+      "description": "Musical style category"
+    },
+    "is_favorite": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this progression is marked as favorite"
+    }
+  },
+  "required": [
+    "name",
+    "chords",
+    "key"
+  ]
+}
