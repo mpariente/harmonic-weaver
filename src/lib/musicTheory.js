@@ -145,7 +145,24 @@ export function generateSubProgression(subType, startingKey) {
     return progression;
 }
 
-export function buildProgression({ selectedTypes, subProgressionSettings, sequenceLength, selectedKey, slashChordSettings }) {
+// Normalize a saved/shared progression to the current string[][] (bars) format.
+// Old saves stored a flat string[]; wrap each chord in a single-chord bar.
+export function normalizeProgression(chords) {
+    if (!Array.isArray(chords) || chords.length === 0) return [];
+    if (typeof chords[0] === 'string') return chords.map(c => [c]);
+    return chords;
+}
+
+// Returns string[][] – each element is a bar containing 1 or 2 chord strings.
+export function buildProgression({
+    selectedTypes,
+    subProgressionSettings,
+    sequenceLength,
+    selectedKey,
+    slashChordSettings,
+    doubleBarsEnabled = false,
+    doubleBarsPercent = 20,
+}) {
     const availableNotes = selectedKey === 'none'
         ? NOTES
         : generateScale(NOTES.indexOf(selectedKey));
@@ -154,38 +171,40 @@ export function buildProgression({ selectedTypes, subProgressionSettings, sequen
         key => subProgressionSettings[key] && key !== 'random'
     );
 
-    const progression = [];
+    const bars = []; // string[][]
+
+    const addRandomBar = () => {
+        if (selectedTypes.length === 0) return;
+        if (doubleBarsEnabled && Math.random() * 100 < doubleBarsPercent) {
+            bars.push([
+                generateRandomChord(availableNotes, selectedTypes, slashChordSettings),
+                generateRandomChord(availableNotes, selectedTypes, slashChordSettings),
+            ]);
+        } else {
+            bars.push([generateRandomChord(availableNotes, selectedTypes, slashChordSettings)]);
+        }
+    };
 
     if (subProgressionSettings.random) {
-        for (let i = 0; i < sequenceLength; i++) {
-            if (selectedTypes.length > 0) {
-                progression.push(generateRandomChord(availableNotes, selectedTypes, slashChordSettings));
-            }
-        }
+        for (let i = 0; i < sequenceLength; i++) addRandomBar();
     } else if (enabledSubProgressions.length > 0) {
-        let remainingChords = sequenceLength;
-        while (remainingChords > 0) {
-            if (remainingChords >= 2 && Math.random() < 0.4) {
+        let remaining = sequenceLength;
+        while (remaining > 0) {
+            if (remaining >= 2 && Math.random() < 0.4) {
                 const subType = enabledSubProgressions[Math.floor(Math.random() * enabledSubProgressions.length)];
                 const startKey = availableNotes[Math.floor(Math.random() * availableNotes.length)];
                 const subProg = generateSubProgression(subType, startKey);
-                const toAdd = Math.min(subProg.length, remainingChords);
-                progression.push(...subProg.slice(0, toAdd));
-                remainingChords -= toAdd;
+                const toAdd = Math.min(subProg.length, remaining);
+                subProg.slice(0, toAdd).forEach(chord => bars.push([chord]));
+                remaining -= toAdd;
             } else {
-                if (selectedTypes.length > 0) {
-                    progression.push(generateRandomChord(availableNotes, selectedTypes, slashChordSettings));
-                }
-                remainingChords--;
+                addRandomBar();
+                remaining--;
             }
         }
     } else {
-        for (let i = 0; i < sequenceLength; i++) {
-            if (selectedTypes.length > 0) {
-                progression.push(generateRandomChord(availableNotes, selectedTypes, slashChordSettings));
-            }
-        }
+        for (let i = 0; i < sequenceLength; i++) addRandomBar();
     }
 
-    return progression;
+    return bars;
 }

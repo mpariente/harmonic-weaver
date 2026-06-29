@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChordProgression } from '@/api/entities';
 import { Button } from '@/components/ui/button';
@@ -7,63 +7,121 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { toast } from '@/components/ui/use-toast';
 import { Music, Sparkles, Save, Shuffle, ChevronDown } from 'lucide-react';
 import { buildShareUrl, decodeProgressionFromHash } from '@/lib/sharing';
-import { CHORD_GROUPS, buildProgression } from '@/lib/musicTheory';
+import { CHORD_GROUPS, buildProgression, normalizeProgression } from '@/lib/musicTheory';
+import { extractChordRoot, scheduleBassNote } from '@/lib/audioEngine';
+import useMetronome from '@/hooks/useMetronome';
 
 import ChordTypeSelector from '../components/chord-generator/ChordTypeSelector';
 import ProgressionDisplay from '../components/chord-generator/ProgressionDisplay';
 import GeneratorControls from '../components/chord-generator/GeneratorControls';
 import SavedProgressions from '../components/chord-generator/SavedProgressions';
+import Metronome from '../components/chord-generator/Metronome';
 
 export default function ChordGenerator() {
     const [selectedTypes, setSelectedTypes] = useState(['maj', 'min', 'maj7', '7']);
     const [chordGroupSettings, setChordGroupSettings] = useState({
-        major: true,
-        minor: true,
-        others: false
+        major: true, minor: true, others: false
     });
     const [slashChordSettings, setSlashChordSettings] = useState({
-        root: true,
-        third: false,
-        fifth: false
+        root: true, third: false, fifth: false
     });
     const [subProgressionSettings, setSubProgressionSettings] = useState({
-        'ii-V-I': false,
-        'ii-V': false,
-        'ii-V-i': false,
-        'IV-VII-I': false,
-        'iii-VI-ii-V': false,
-        'random': false
+        'ii-V-I': false, 'ii-V': false, 'ii-V-i': false,
+        'IV-VII-I': false, 'iii-VI-ii-V': false, 'random': false
     });
     const [sequenceLength, setSequenceLength] = useState(16);
     const [selectedKey, setSelectedKey] = useState('none');
+    const [doubleBarsEnabled, setDoubleBarsEnabled] = useState(false);
+    const [doubleBarsPercent, setDoubleBarsPercent] = useState(20);
+    const [bassEnabled, setBassEnabled] = useState(false);
+    const [bassVoice, setBassVoice] = useState(0);
+    const [metronomeSound, setMetronomeSound] = useState(true);
+
+    // progression: string[][] (array of bars, each bar has 1-2 chord strings)
     const [currentProgression, setCurrentProgression] = useState([]);
     const [savedProgressions, setSavedProgressions] = useState([]);
     const [isGenerating, setIsGenerating] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
-    const [currentChordIndex, setCurrentChordIndex] = useState(-1);
+    const [currentBarIndex, setCurrentBarIndex] = useState(-1);
+    const [currentSubChordIndex, setCurrentSubChordIndex] = useState(0);
     const [showSaveDialog, setShowSaveDialog] = useState(false);
     const [progressionName, setProgressionName] = useState('');
     const [showParameters, setShowParameters] = useState(false);
-
-    const playIntervalRef = useRef(null);
     const [wakeLock, setWakeLock] = useState(null);
+
+    // Refs for use inside onBeat callback (avoids stale closures)
+    const isPlayingRef = useRef(false);
+    const progressionRef = useRef([]);
+    const bassEnabledRef = useRef(false);
+    const bassVoiceRef = useRef(0);
+    const playbackStartBarRef = useRef(0);
+    const stopMetronomeRef = useRef(null);
+
+    useEffect(() => { progressionRef.current = currentProgression; }, [currentProgression]);
+    useEffect(() => { bassEnabledRef.current = bassEnabled; }, [bassEnabled]);
+    useEffect(() => { bassVoiceRef.current = bassVoice; }, [bassVoice]);
+    useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
+
+    // Called by the metronome scheduler on every quarter note
+    const onBeat = useCallback((beat, bar, time, audioCtx) => {
+        const prog = progressionRef.current;
+
+        if (beat === 0) {
+            if (!isPlayingRef.current) return;
+            const barInProg = bar - playbackStartBarRef.current;
+
+            if (barInProg >= prog.length) {
+                // End of progression – stop playback
+                isPlayingRef.current = false;
+                setIsPlaying(false);
+                setCurrentBarIndex(-1);
+                setCurrentSubChordIndex(0);
+                stopMetronomeRef.current?.();
+                return;
+            }
+
+            setCurrentBarIndex(barInProg);
+            setCurrentSubChordIndex(0);
+
+            if (bassEnabledRef.current) {
+                const root = extractChordRoot(prog[barInProg][0]);
+                if (root) scheduleBassNote(audioCtx, root, time, bassVoiceRef.current);
+            }
+        }
+
+        if (beat === 2) {
+            if (!isPlayingRef.current) return;
+            const barInProg = bar - playbackStartBarRef.current;
+            if (barInProg < 0 || barInProg >= prog.length) return;
+
+            const barData = prog[barInProg];
+
+            if (barData.length === 2) {
+                setCurrentSubChordIndex(1);
+            }
+
+            if (bassEnabledRef.current) {
+                const chordInBar = barData[barData.length > 1 ? 1 : 0];
+                const root = extractChordRoot(chordInBar);
+                if (root) scheduleBassNote(audioCtx, root, time, bassVoiceRef.current);
+            }
+        }
+    }, []);
+
+    const metronome = useMetronome({ onBeat, soundEnabled: metronomeSound });
+    stopMetronomeRef.current = metronome.stop;
 
     useEffect(() => {
         loadSavedProgressions();
 
         const shared = decodeProgressionFromHash();
         if (shared && shared.chords.length > 0) {
-            setCurrentProgression(shared.chords);
+            setCurrentProgression(normalizeProgression(shared.chords));
             setSelectedKey(shared.key || 'none');
-            if (shared.chord_types_used?.length) {
-                setSelectedTypes(shared.chord_types_used);
-            }
+            if (shared.chord_types_used?.length) setSelectedTypes(shared.chord_types_used);
             setProgressionName(shared.name);
             history.replaceState(null, '', window.location.pathname + window.location.search);
-            toast({
-                title: 'Shared progression loaded',
-                description: `"${shared.name}" was decoded from the link.`
-            });
+            toast({ title: 'Shared progression loaded', description: `"${shared.name}" was decoded from the link.` });
         }
 
         const requestWakeLock = async () => {
@@ -72,14 +130,11 @@ export default function ChordGenerator() {
                     const lock = await navigator.wakeLock.request('screen');
                     setWakeLock(lock);
                 }
-            } catch { /* wake lock is optional */ }
+            } catch { /* optional */ }
         };
-
         requestWakeLock();
 
-        return () => {
-            if (wakeLock) wakeLock.release();
-        };
+        return () => { if (wakeLock) wakeLock.release(); };
     }, []);
 
     useEffect(() => {
@@ -90,10 +145,9 @@ export default function ChordGenerator() {
                         const lock = await navigator.wakeLock.request('screen');
                         setWakeLock(lock);
                     }
-                } catch { /* wake lock is optional */ }
+                } catch { /* optional */ }
             }
         };
-
         document.addEventListener('visibilitychange', handleVisibilityChange);
         return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
     }, [wakeLock]);
@@ -108,21 +162,15 @@ export default function ChordGenerator() {
     };
 
     const handleTypeChange = (type, checked) => {
-        if (checked) {
-            setSelectedTypes(prev => [...prev, type]);
-        } else {
-            setSelectedTypes(prev => prev.filter(t => t !== type));
-        }
+        setSelectedTypes(prev => checked ? [...prev, type] : prev.filter(t => t !== type));
     };
 
     const handleGroupToggle = (groupKey, checked) => {
         setChordGroupSettings(prev => ({ ...prev, [groupKey]: checked }));
-        const groupTypeIds = CHORD_GROUPS[groupKey].types.map(t => t.id);
-        if (checked) {
-            setSelectedTypes(prev => [...new Set([...prev, ...groupTypeIds])]);
-        } else {
-            setSelectedTypes(prev => prev.filter(t => !groupTypeIds.includes(t)));
-        }
+        const ids = CHORD_GROUPS[groupKey].types.map(t => t.id);
+        setSelectedTypes(prev =>
+            checked ? [...new Set([...prev, ...ids])] : prev.filter(t => !ids.includes(t))
+        );
     };
 
     const handleSlashChordChange = (slashType, checked) => {
@@ -135,15 +183,12 @@ export default function ChordGenerator() {
 
     const generateProgression = async () => {
         if (selectedTypes.length === 0 && !Object.values(subProgressionSettings).some(v => v)) {
-            toast({
-                title: "No options selected",
-                description: "Please select chord types or sub-progressions to generate.",
-                variant: "destructive"
-            });
+            toast({ title: 'No options selected', description: 'Please select chord types or sub-progressions to generate.', variant: 'destructive' });
             return;
         }
 
         setIsGenerating(true);
+        stopPlayback();
         await new Promise(resolve => setTimeout(resolve, 800));
 
         const progression = buildProgression({
@@ -151,62 +196,47 @@ export default function ChordGenerator() {
             subProgressionSettings,
             sequenceLength,
             selectedKey,
-            slashChordSettings
+            slashChordSettings,
+            doubleBarsEnabled,
+            doubleBarsPercent,
         });
 
         setCurrentProgression(progression);
         setIsGenerating(false);
 
-        const timestamp = new Date().toLocaleTimeString('en-US', {
-            hour: '2-digit',
-            minute: '2-digit'
-        });
+        const timestamp = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
         const keyText = selectedKey === 'none' ? 'Mixed' : selectedKey;
         setProgressionName(`${keyText} Progression ${timestamp}`);
     };
 
-    const togglePlayback = () => {
-        if (isPlaying) {
-            stopPlayback();
-        } else {
-            startPlayback();
-        }
-    };
-
     const startPlayback = () => {
+        if (currentProgression.length === 0) return;
+        playbackStartBarRef.current = 0;
+        isPlayingRef.current = true;
         setIsPlaying(true);
-        setCurrentChordIndex(0);
-
-        playIntervalRef.current = setInterval(() => {
-            setCurrentChordIndex(prev => {
-                if (prev >= currentProgression.length - 1) {
-                    stopPlayback();
-                    return -1;
-                }
-                return prev + 1;
-            });
-        }, 1000);
+        setCurrentBarIndex(0);
+        setCurrentSubChordIndex(0);
+        metronome.start();
     };
 
     const stopPlayback = () => {
+        isPlayingRef.current = false;
         setIsPlaying(false);
-        setCurrentChordIndex(-1);
-        if (playIntervalRef.current) {
-            clearInterval(playIntervalRef.current);
-            playIntervalRef.current = null;
-        }
+        setCurrentBarIndex(-1);
+        setCurrentSubChordIndex(0);
+        metronome.stop();
+    };
+
+    const togglePlayback = () => {
+        if (isPlaying) stopPlayback();
+        else startPlayback();
     };
 
     const handleSaveProgression = async () => {
         if (!progressionName.trim()) {
-            toast({
-                title: "Name required",
-                description: "Please enter a name for your progression.",
-                variant: "destructive"
-            });
+            toast({ title: 'Name required', description: 'Please enter a name for your progression.', variant: 'destructive' });
             return;
         }
-
         try {
             await ChordProgression.create({
                 name: progressionName,
@@ -215,31 +245,20 @@ export default function ChordGenerator() {
                 chord_types_used: selectedTypes,
                 preset_category: 'custom'
             });
-
             setShowSaveDialog(false);
             setProgressionName('');
             loadSavedProgressions();
-
-            toast({
-                title: "Progression saved!",
-                description: `"${progressionName}" has been saved to your collection.`
-            });
-        } catch (error) {
-            toast({
-                title: "Save failed",
-                description: "There was an error saving your progression. Please try again.",
-                variant: "destructive"
-            });
+            toast({ title: 'Progression saved!', description: `"${progressionName}" has been saved to your collection.` });
+        } catch {
+            toast({ title: 'Save failed', description: 'There was an error saving your progression.', variant: 'destructive' });
         }
     };
 
     const handleCopyProgression = () => {
-        const progressionText = currentProgression.join(' - ');
-        navigator.clipboard.writeText(progressionText);
-        toast({
-            title: "Copied to clipboard",
-            description: "Chord progression copied to clipboard."
-        });
+        // Flatten bars to a readable chord list
+        const text = currentProgression.map(bar => bar.join(' | ')).join(' - ');
+        navigator.clipboard.writeText(text);
+        toast({ title: 'Copied to clipboard', description: 'Chord progression copied to clipboard.' });
     };
 
     const handleShareProgression = async () => {
@@ -255,9 +274,7 @@ export default function ChordGenerator() {
                 await navigator.share({ title: 'Harmony Weaver', text: progressionName, url });
                 return;
             }
-        } catch {
-            // user dismissed; fall through to clipboard
-        }
+        } catch { /* user dismissed */ }
         try {
             await navigator.clipboard.writeText(url);
             toast({ title: 'Share link copied', description: 'Paste it to share this progression.' });
@@ -267,33 +284,23 @@ export default function ChordGenerator() {
     };
 
     const handlePlaySaved = (progression) => {
-        setCurrentProgression(progression.chords);
+        stopPlayback();
+        setCurrentProgression(normalizeProgression(progression.chords));
         setSelectedKey(progression.key);
         setSelectedTypes(progression.chord_types_used);
-        stopPlayback();
-
-        toast({
-            title: "Progression loaded",
-            description: `"${progression.name}" is ready to play.`
-        });
+        toast({ title: 'Progression loaded', description: `"${progression.name}" is ready to play.` });
     };
 
     const handleToggleFavorite = async (progression) => {
         try {
-            await ChordProgression.update(progression.id, {
-                is_favorite: !progression.is_favorite
-            });
+            await ChordProgression.update(progression.id, { is_favorite: !progression.is_favorite });
             loadSavedProgressions();
             toast({
-                title: progression.is_favorite ? "Removed from favorites" : "Added to favorites",
+                title: progression.is_favorite ? 'Removed from favorites' : 'Added to favorites',
                 description: `"${progression.name}" ${progression.is_favorite ? 'removed from' : 'added to'} favorites.`
             });
-        } catch (error) {
-            toast({
-                title: "Update failed",
-                description: "Could not update favorite status.",
-                variant: "destructive"
-            });
+        } catch {
+            toast({ title: 'Update failed', description: 'Could not update favorite status.', variant: 'destructive' });
         }
     };
 
@@ -301,16 +308,9 @@ export default function ChordGenerator() {
         try {
             await ChordProgression.delete(id);
             loadSavedProgressions();
-            toast({
-                title: "Progression deleted",
-                description: "The progression has been removed from your collection."
-            });
-        } catch (error) {
-            toast({
-                title: "Delete failed",
-                description: "Could not delete the progression.",
-                variant: "destructive"
-            });
+            toast({ title: 'Progression deleted', description: 'The progression has been removed from your collection.' });
+        } catch {
+            toast({ title: 'Delete failed', description: 'Could not delete the progression.', variant: 'destructive' });
         }
     };
 
@@ -338,11 +338,8 @@ export default function ChordGenerator() {
                 </motion.div>
 
                 <div className="space-y-4 md:space-y-6">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.05 }}
-                    >
+                    {/* Parameters toggle */}
+                    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
                         <Button
                             type="button"
                             onClick={() => setShowParameters(prev => !prev)}
@@ -350,9 +347,7 @@ export default function ChordGenerator() {
                             className="w-full border-slate-700 bg-slate-900/70 text-slate-200 hover:bg-slate-800 hover:text-slate-100"
                         >
                             <span className="mr-2">Parameters</span>
-                            <ChevronDown
-                                className={`h-4 w-4 transition-transform ${showParameters ? 'rotate-180' : 'rotate-0'}`}
-                            />
+                            <ChevronDown className={`h-4 w-4 transition-transform ${showParameters ? 'rotate-180' : 'rotate-0'}`} />
                         </Button>
 
                         <AnimatePresence initial={false}>
@@ -369,17 +364,18 @@ export default function ChordGenerator() {
                                         onSequenceLengthChange={setSequenceLength}
                                         selectedKey={selectedKey}
                                         onKeyChange={setSelectedKey}
+                                        doubleBarsEnabled={doubleBarsEnabled}
+                                        onDoubleBarsChange={setDoubleBarsEnabled}
+                                        doubleBarsPercent={doubleBarsPercent}
+                                        onDoubleBarsPercentChange={setDoubleBarsPercent}
                                     />
                                 </motion.div>
                             )}
                         </AnimatePresence>
                     </motion.div>
 
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.1 }}
-                    >
+                    {/* Chord type selector */}
+                    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
                         <ChordTypeSelector
                             selectedTypes={selectedTypes}
                             onTypeChange={handleTypeChange}
@@ -392,43 +388,42 @@ export default function ChordGenerator() {
                         />
                     </motion.div>
 
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.2 }}
-                    >
+                    {/* Generate button */}
+                    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
                         <div className="flex justify-center">
-                            <motion.div
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.98 }}
-                                className="w-full max-w-md"
-                            >
+                            <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="w-full max-w-md">
                                 <Button
                                     onClick={generateProgression}
                                     disabled={isGenerating}
                                     className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-900 font-bold py-3 md:py-4 text-base md:text-lg shadow-lg shadow-amber-500/25"
                                 >
                                     {isGenerating ? (
-                                        <>
-                                            <div className="animate-spin rounded-full h-4 w-4 md:h-5 md:w-5 border-b-2 border-slate-900 mr-2 md:mr-3" />
-                                            Generating...
-                                        </>
+                                        <><div className="animate-spin rounded-full h-4 w-4 md:h-5 md:w-5 border-b-2 border-slate-900 mr-2 md:mr-3" />Generating...</>
                                     ) : (
-                                        <>
-                                            <Shuffle className="w-4 h-4 md:w-5 md:h-5 mr-2 md:mr-3" />
-                                            Generate Progression
-                                        </>
+                                        <><Shuffle className="w-4 h-4 md:w-5 md:h-5 mr-2 md:mr-3" />Generate Progression</>
                                     )}
                                 </Button>
                             </motion.div>
                         </div>
                     </motion.div>
 
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.3 }}
-                    >
+                    {/* Metronome */}
+                    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
+                        <Metronome
+                            bpm={metronome.bpm}
+                            setBpm={metronome.setBpm}
+                            isRunning={metronome.isRunning}
+                            onStart={metronome.start}
+                            onStop={metronome.stop}
+                            onTap={metronome.tap}
+                            currentBeat={metronome.currentBeat}
+                            soundEnabled={metronomeSound}
+                            onSoundToggle={() => setMetronomeSound(v => !v)}
+                        />
+                    </motion.div>
+
+                    {/* Progression display */}
+                    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
                         <ProgressionDisplay
                             progression={currentProgression}
                             isPlaying={isPlaying}
@@ -436,15 +431,17 @@ export default function ChordGenerator() {
                             onSave={() => setShowSaveDialog(true)}
                             onCopy={handleCopyProgression}
                             onShare={handleShareProgression}
-                            currentChordIndex={currentChordIndex}
+                            currentBarIndex={currentBarIndex}
+                            currentSubChordIndex={currentSubChordIndex}
+                            bassEnabled={bassEnabled}
+                            onBassToggle={() => setBassEnabled(prev => !prev)}
+                            bassVoice={bassVoice}
+                            onBassVoiceChange={setBassVoice}
                         />
                     </motion.div>
 
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.4 }}
-                    >
+                    {/* Saved progressions */}
+                    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
                         <SavedProgressions
                             progressions={savedProgressions}
                             onPlay={handlePlaySaved}
@@ -467,14 +464,13 @@ export default function ChordGenerator() {
                     </DialogHeader>
                     <div className="space-y-4">
                         <div>
-                            <label className="text-slate-200 text-sm font-medium mb-2 block">
-                                Progression Name
-                            </label>
+                            <label className="text-slate-200 text-sm font-medium mb-2 block">Progression Name</label>
                             <Input
                                 value={progressionName}
                                 onChange={(e) => setProgressionName(e.target.value)}
                                 placeholder="Enter a name for your progression"
                                 className="bg-slate-800 border-slate-600 text-slate-200"
+                                onKeyDown={(e) => e.key === 'Enter' && handleSaveProgression()}
                             />
                         </div>
                         <div className="flex justify-end gap-3">
