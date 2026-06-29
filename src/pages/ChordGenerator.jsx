@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ChordProgression } from '@/entities/ChordProgression';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/use-toast';
-import { Music, Sparkles, Save, Shuffle } from 'lucide-react'; // Added Shuffle import
+import { Music, Sparkles, Save, Shuffle, ChevronDown } from 'lucide-react'; // Added Shuffle import
 import { buildShareUrl, decodeProgressionFromHash } from '@/lib/sharing';
 
 import ChordTypeSelector from '../components/chord-generator/ChordTypeSelector';
@@ -132,6 +132,7 @@ export default function ChordGenerator() {
     const [currentChordIndex, setCurrentChordIndex] = useState(-1);
     const [showSaveDialog, setShowSaveDialog] = useState(false);
     const [progressionName, setProgressionName] = useState('');
+    const [showParameters, setShowParameters] = useState(false);
 
     const playIntervalRef = useRef(null);
 
@@ -562,105 +563,122 @@ export default function ChordGenerator() {
                     </p>
                 </motion.div>
 
-                <div className="grid lg:grid-cols-3 gap-4 md:gap-6">
-                    {/* Left Column - Controls */}
-                    <div className="lg:col-span-1 space-y-4 md:space-y-6">
-                        <motion.div
-                            initial={{ opacity: 0, x: -20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 0.2 }}
+                <div className="space-y-4 md:space-y-6">
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.05 }}
+                    >
+                        <Button
+                            type="button"
+                            onClick={() => setShowParameters(prev => !prev)}
+                            variant="outline"
+                            className="w-full border-slate-700 bg-slate-900/70 text-slate-200 hover:bg-slate-800 hover:text-slate-100"
                         >
-                            <GeneratorControls
-                                sequenceLength={sequenceLength}
-                                onSequenceLengthChange={setSequenceLength}
-                                selectedKey={selectedKey}
-                                onKeyChange={setSelectedKey}
-                                // onGenerate and isGenerating props removed as button is now here
+                            <span className="mr-2">Parameters</span>
+                            <ChevronDown
+                                className={`h-4 w-4 transition-transform ${showParameters ? 'rotate-180' : 'rotate-0'}`}
                             />
-                        </motion.div>
-                    </div>
+                        </Button>
 
-                    {/* Right Column - Main Content */}
-                    <div className="lg:col-span-2 space-y-4 md:space-y-6">
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.1 }}
-                        >
-                            <ChordTypeSelector
-                                selectedTypes={selectedTypes}
-                                onTypeChange={handleTypeChange}
-                                chordGroupSettings={chordGroupSettings}
-                                onGroupToggle={handleGroupToggle}
-                                slashChordSettings={slashChordSettings}
-                                onSlashChordChange={handleSlashChordChange}
-                                subProgressionSettings={subProgressionSettings} // Passed sub-progression settings
-                                onSubProgressionChange={handleSubProgressionChange} // Passed sub-progression change handler
-                            />
-                        </motion.div>
-
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.2 }}
-                        >
-                            <div className="flex justify-center">
+                        <AnimatePresence initial={false}>
+                            {showParameters && (
                                 <motion.div
-                                    whileHover={{ scale: 1.02 }}
-                                    whileTap={{ scale: 0.98 }}
-                                    className="w-full max-w-md"
+                                    initial={{ height: 0, opacity: 0 }}
+                                    animate={{ height: 'auto', opacity: 1 }}
+                                    exit={{ height: 0, opacity: 0 }}
+                                    transition={{ duration: 0.2, ease: 'easeInOut' }}
+                                    className="overflow-hidden mt-3"
                                 >
-                                    <Button
-                                        onClick={generateProgression}
-                                        disabled={isGenerating}
-                                        className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-900 font-bold py-3 md:py-4 text-base md:text-lg shadow-lg shadow-amber-500/25"
-                                    >
-                                        {isGenerating ? (
-                                            <>
-                                                <div className="animate-spin rounded-full h-4 w-4 md:h-5 md:w-5 border-b-2 border-slate-900 mr-2 md:mr-3" />
-                                                Generating...
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Shuffle className="w-4 h-4 md:w-5 md:h-5 mr-2 md:mr-3" />
-                                                Generate Progression
-                                            </>
-                                        )}
-                                    </Button>
+                                    <GeneratorControls
+                                        sequenceLength={sequenceLength}
+                                        onSequenceLengthChange={setSequenceLength}
+                                        selectedKey={selectedKey}
+                                        onKeyChange={setSelectedKey}
+                                    />
                                 </motion.div>
-                            </div>
-                        </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </motion.div>
 
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.3 }}
-                        >
-                            <ProgressionDisplay
-                                progression={currentProgression}
-                                isPlaying={isPlaying}
-                                onPlayToggle={togglePlayback}
-                                onSave={() => setShowSaveDialog(true)}
-                                onCopy={handleCopyProgression}
-                                onShare={handleShareProgression}
-                                currentChordIndex={currentChordIndex}
-                            />
-                        </motion.div>
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.1 }}
+                    >
+                        <ChordTypeSelector
+                            selectedTypes={selectedTypes}
+                            onTypeChange={handleTypeChange}
+                            chordGroupSettings={chordGroupSettings}
+                            onGroupToggle={handleGroupToggle}
+                            slashChordSettings={slashChordSettings}
+                            onSlashChordChange={handleSlashChordChange}
+                            subProgressionSettings={subProgressionSettings} // Passed sub-progression settings
+                            onSubProgressionChange={handleSubProgressionChange} // Passed sub-progression change handler
+                        />
+                    </motion.div>
 
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.4 }}
-                        >
-                            <SavedProgressions
-                                progressions={savedProgressions}
-                                onPlay={handlePlaySaved}
-                                onDelete={handleDeleteProgression}
-                                onToggleFavorite={handleToggleFavorite}
-                                onReload={loadSavedProgressions}
-                            />
-                        </motion.div>
-                    </div>
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.2 }}
+                    >
+                        <div className="flex justify-center">
+                            <motion.div
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.98 }}
+                                className="w-full max-w-md"
+                            >
+                                <Button
+                                    onClick={generateProgression}
+                                    disabled={isGenerating}
+                                    className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-900 font-bold py-3 md:py-4 text-base md:text-lg shadow-lg shadow-amber-500/25"
+                                >
+                                    {isGenerating ? (
+                                        <>
+                                            <div className="animate-spin rounded-full h-4 w-4 md:h-5 md:w-5 border-b-2 border-slate-900 mr-2 md:mr-3" />
+                                            Generating...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Shuffle className="w-4 h-4 md:w-5 md:h-5 mr-2 md:mr-3" />
+                                            Generate Progression
+                                        </>
+                                    )}
+                                </Button>
+                            </motion.div>
+                        </div>
+                    </motion.div>
+
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.3 }}
+                    >
+                        <ProgressionDisplay
+                            progression={currentProgression}
+                            isPlaying={isPlaying}
+                            onPlayToggle={togglePlayback}
+                            onSave={() => setShowSaveDialog(true)}
+                            onCopy={handleCopyProgression}
+                            onShare={handleShareProgression}
+                            currentChordIndex={currentChordIndex}
+                        />
+                    </motion.div>
+
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.4 }}
+                    >
+                        <SavedProgressions
+                            progressions={savedProgressions}
+                            onPlay={handlePlaySaved}
+                            onDelete={handleDeleteProgression}
+                            onToggleFavorite={handleToggleFavorite}
+                            onReload={loadSavedProgressions}
+                        />
+                    </motion.div>
                 </div>
             </div>
 
