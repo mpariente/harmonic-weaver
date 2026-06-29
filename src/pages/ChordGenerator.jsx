@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { ChordProgression } from '@/entities/ChordProgression';
@@ -7,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/use-toast';
 import { Music, Sparkles, Save, Shuffle } from 'lucide-react'; // Added Shuffle import
+import { buildShareUrl, decodeProgressionFromHash } from '@/lib/sharing';
 
 import ChordTypeSelector from '../components/chord-generator/ChordTypeSelector';
 import ProgressionDisplay from '../components/chord-generator/ProgressionDisplay';
@@ -140,6 +140,23 @@ export default function ChordGenerator() {
 
     useEffect(() => {
         loadSavedProgressions();
+
+        // Load shared progression from URL hash if present
+        const shared = decodeProgressionFromHash();
+        if (shared && shared.chords.length > 0) {
+            setCurrentProgression(shared.chords);
+            setSelectedKey(shared.key || 'none');
+            if (shared.chord_types_used?.length) {
+                setSelectedTypes(shared.chord_types_used);
+            }
+            setProgressionName(shared.name);
+            // Clear the hash so refreshes don't re-trigger.
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+            toast({
+                title: 'Shared progression loaded',
+                description: `"${shared.name}" was decoded from the link.`
+            });
+        }
 
         // Request wake lock when component mounts
         const requestWakeLock = async () => {
@@ -450,6 +467,30 @@ export default function ChordGenerator() {
         });
     };
 
+    const handleShareProgression = async () => {
+        if (currentProgression.length === 0) return;
+        const url = buildShareUrl({
+            name: progressionName || 'Shared Progression',
+            key: selectedKey,
+            chords: currentProgression,
+            chord_types_used: selectedTypes
+        });
+        try {
+            if (navigator.share) {
+                await navigator.share({ title: 'Harmony Weaver', text: progressionName, url });
+                return;
+            }
+        } catch {
+            // user dismissed; fall through to clipboard
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            toast({ title: 'Share link copied', description: 'Paste it to share this progression.' });
+        } catch {
+            toast({ title: 'Could not copy link', description: url, variant: 'destructive' });
+        }
+    };
+
     const handlePlaySaved = (progression) => {
         setCurrentProgression(progression.chords);
         setSelectedKey(progression.key);
@@ -601,6 +642,7 @@ export default function ChordGenerator() {
                                 onPlayToggle={togglePlayback}
                                 onSave={() => setShowSaveDialog(true)}
                                 onCopy={handleCopyProgression}
+                                onShare={handleShareProgression}
                                 currentChordIndex={currentChordIndex}
                             />
                         </motion.div>
@@ -615,6 +657,7 @@ export default function ChordGenerator() {
                                 onPlay={handlePlaySaved}
                                 onDelete={handleDeleteProgression}
                                 onToggleFavorite={handleToggleFavorite}
+                                onReload={loadSavedProgressions}
                             />
                         </motion.div>
                     </div>

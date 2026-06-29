@@ -2,7 +2,21 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Play, Pause, Save, Copy } from 'lucide-react';
+import { Play, Pause, Save, Copy, Share2 } from 'lucide-react';
+
+const useIsMobile = (breakpoint = 768) => {
+    const [isMobile, setIsMobile] = React.useState(() =>
+        typeof window === 'undefined' ? false : window.innerWidth < breakpoint
+    );
+    React.useEffect(() => {
+        const mq = window.matchMedia(`(max-width: ${breakpoint - 1}px)`);
+        const update = () => setIsMobile(mq.matches);
+        update();
+        mq.addEventListener('change', update);
+        return () => mq.removeEventListener('change', update);
+    }, [breakpoint]);
+    return isMobile;
+};
 
 const formatChord = (chord) => {
     // Handle slash chords
@@ -45,22 +59,25 @@ export default function ProgressionDisplay({
     onPlayToggle, 
     onSave, 
     onCopy,
+    onShare,
     currentChordIndex = -1 
 }) {
+    const isMobile = useIsMobile();
+
     if (!progression || progression.length === 0) {
         return (
             <Card className="p-6 md:p-12 bg-gradient-to-br from-slate-900 to-slate-800 border-slate-700 text-center">
                 <div className="text-slate-400 text-sm md:text-lg">
-                    Click "Generate Progression" to create a chord progression
+                    Click &quot;Generate Progression&quot; to create a chord progression
                 </div>
             </Card>
         );
     }
 
     // Group chords into rows of 4 for desktop, 2 for mobile
+    const chordsPerRow = isMobile ? 2 : 4;
     const chordRows = [];
-    const chordsPerRow = window.innerWidth < 768 ? 2 : 4;
-    
+
     for (let i = 0; i < progression.length; i += chordsPerRow) {
         chordRows.push(progression.slice(i, i + chordsPerRow));
     }
@@ -99,6 +116,17 @@ export default function ProgressionDisplay({
                         <Copy className="w-4 h-4 md:mr-2" />
                         <span className="hidden md:inline">Copy</span>
                     </Button>
+                    {onShare && (
+                        <Button
+                            onClick={onShare}
+                            variant="outline"
+                            className="border-slate-600 text-slate-200 hover:bg-slate-700 px-3 md:px-4"
+                            size="sm"
+                        >
+                            <Share2 className="w-4 h-4 md:mr-2" />
+                            <span className="hidden md:inline">Share</span>
+                        </Button>
+                    )}
                     <Button
                         onClick={onSave}
                         variant="outline"
