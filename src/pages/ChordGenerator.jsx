@@ -48,6 +48,7 @@ export default function ChordGenerator() {
     const [progressionName, setProgressionName] = useState('');
     const [showParameters, setShowParameters] = useState(false);
     const [wakeLock, setWakeLock] = useState(null);
+    const [isInfiniteMode, setIsInfiniteMode] = useState(false);
 
     // Refs for use inside onBeat callback (avoids stale closures)
     const isPlayingRef = useRef(false);
@@ -56,11 +57,24 @@ export default function ChordGenerator() {
     const bassVoiceRef = useRef(0);
     const playbackStartBarRef = useRef(0);
     const stopMetronomeRef = useRef(null);
+    const isInfiniteModeRef = useRef(false);
+    const genParamsRef = useRef({});
 
     useEffect(() => { progressionRef.current = currentProgression; }, [currentProgression]);
     useEffect(() => { bassEnabledRef.current = bassEnabled; }, [bassEnabled]);
     useEffect(() => { bassVoiceRef.current = bassVoice; }, [bassVoice]);
     useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
+    useEffect(() => { isInfiniteModeRef.current = isInfiniteMode; }, [isInfiniteMode]);
+    useEffect(() => {
+        genParamsRef.current = {
+            selectedTypes,
+            subProgressionSettings,
+            selectedKey,
+            slashChordSettings,
+            doubleBarsEnabled,
+            doubleBarsPercent,
+        };
+    }, [selectedTypes, subProgressionSettings, selectedKey, slashChordSettings, doubleBarsEnabled, doubleBarsPercent]);
 
     // Called by the metronome scheduler on every quarter note
     const onBeat = useCallback((beat, bar, time, audioCtx) => {
@@ -71,6 +85,23 @@ export default function ChordGenerator() {
             const barInProg = bar - playbackStartBarRef.current;
 
             if (barInProg >= prog.length) {
+                if (isInfiniteModeRef.current) {
+                    // Roll the window: drop oldest 4 bars, generate 4 new ones
+                    const params = genParamsRef.current;
+                    const newChunk = buildProgression({ ...params, sequenceLength: 4 });
+                    const newProg = [...prog.slice(4), ...newChunk];
+                    playbackStartBarRef.current += 4;
+                    progressionRef.current = newProg;
+                    setCurrentProgression(newProg);
+                    const newBarInProg = bar - playbackStartBarRef.current;
+                    setCurrentBarIndex(newBarInProg);
+                    setCurrentSubChordIndex(0);
+                    if (bassEnabledRef.current) {
+                        const root = extractChordRoot(newProg[newBarInProg][0]);
+                        if (root) scheduleBassNote(audioCtx, root, time, bassVoiceRef.current);
+                    }
+                    return;
+                }
                 // End of progression – stop playback
                 isPlayingRef.current = false;
                 setIsPlaying(false);
@@ -437,6 +468,8 @@ export default function ChordGenerator() {
                             onBassToggle={() => setBassEnabled(prev => !prev)}
                             bassVoice={bassVoice}
                             onBassVoiceChange={setBassVoice}
+                            isInfiniteMode={isInfiniteMode}
+                            onInfiniteModeToggle={() => setIsInfiniteMode(prev => !prev)}
                         />
                     </motion.div>
 

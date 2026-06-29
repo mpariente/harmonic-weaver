@@ -2,7 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Play, Pause, Save, Copy, Share2 } from 'lucide-react';
+import { Play, Pause, Save, Copy, Share2, Repeat2 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { BASS_VOICES } from '@/lib/audioEngine';
 
@@ -57,6 +57,8 @@ export default function ProgressionDisplay({
     onBassToggle,
     bassVoice = 0,
     onBassVoiceChange,
+    isInfiniteMode = false,
+    onInfiniteModeToggle,
 }) {
     const isMobile = useIsMobile();
 
@@ -97,6 +99,23 @@ export default function ProgressionDisplay({
                             <><Play className="w-4 h-4 mr-2" />Play</>
                         )}
                     </Button>
+
+                    {onInfiniteModeToggle && (
+                        <Button
+                            onClick={onInfiniteModeToggle}
+                            size="sm"
+                            variant="outline"
+                            className={`px-3 border transition-colors ${
+                                isInfiniteMode
+                                    ? 'border-amber-500 text-amber-400 bg-amber-500/10 hover:bg-amber-500/20'
+                                    : 'border-slate-600 text-slate-400 hover:bg-slate-700'
+                            }`}
+                            title="Roll new chords every 4 bars"
+                        >
+                            <Repeat2 className="w-4 h-4" />
+                            <span className="hidden md:inline ml-2">Infinite</span>
+                        </Button>
+                    )}
 
                     {onBassToggle && (
                         <div className="flex items-center gap-1">
@@ -222,7 +241,10 @@ export default function ProgressionDisplay({
             <div className="mt-4 md:mt-6 flex justify-center">
                 <div className="text-slate-400 text-xs md:text-sm text-center">
                     {progression.length} bars • {totalChords} chords
-                    {isPlaying ? ' • Playing' : ' • Click play to practice'}
+                    {isPlaying
+                        ? isInfiniteMode ? ' • Infinite mode' : ' • Playing'
+                        : isInfiniteMode ? ' • Infinite mode on' : ' • Click play to practice'
+                    }
                 </div>
             </div>
         </Card>
