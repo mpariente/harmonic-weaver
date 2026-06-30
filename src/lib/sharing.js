@@ -113,17 +113,21 @@ export function buildIRealUrl({ name, key, chords }) {
     const style = 'Medium Swing';
     const irealKey = key && key !== 'none' ? key.replace(/♭/g, 'b') : 'C';
 
-    // Each bar becomes one measure; a two-chord bar is two space-separated chords.
-    const measures = chords.map(bar => bar.map(chordToIReal).join(' '));
+    // iReal Pro sizes each measure by how many cells its text fills, then packs
+    // as many as fit per row. A lone chord + 1 space is narrow, so it crams 8
+    // per line. Padding a single-chord bar with 3 trailing spaces makes each
+    // measure occupy a full quarter of the row, yielding 4 bars per line. A
+    // two-chord bar already fills the row with a single space between chords.
+    const measures = chords.map(bar =>
+        bar.length === 2
+            ? bar.map(chordToIReal).join(' ')
+            : `${chordToIReal(bar[0])}   `
+    );
 
-    // iReal Pro auto-wraps measures onto rows of 4 using its fixed cell grid,
-    // so we must NOT inject any glyph at the 4-bar boundary. A 'Y' (vertical
-    // spacer) or an extra barline there adds a stray cell that desyncs the
-    // grid and produces the broken "jump after 4 bars" layout.
     let body = '[T44*A';
     measures.forEach((measure, i) => {
         if (i > 0) body += '|';
-        body += `${measure} `;
+        body += measure;
     });
     body += 'Z';
 
