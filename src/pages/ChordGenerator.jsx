@@ -108,7 +108,7 @@ export default function ChordGenerator() {
                     // prog may already be windowSize+4 (lookahead visible), so slice(4) restores
                     // it to windowSize, then adding nextChunk keeps it at windowSize+4.
                     const params = genParamsRef.current;
-                    const nextChunk = buildProgression({ ...params, sequenceLength: 4 });
+                    const nextChunk = buildProgression({ ...params, sequenceLength: 4, previousChord: prog.at(-1)?.at(-1) ?? null });
                     const newProg = [...prog.slice(4), ...nextChunk];
                     playbackStartBarRef.current += 4;
                     progressionRef.current = newProg;
@@ -135,7 +135,7 @@ export default function ChordGenerator() {
             // user can see upcoming chords before they need to play them.
             if (isInfiniteModeRef.current && barInProg === 4 && !lookaheadAppendedRef.current) {
                 const params = genParamsRef.current;
-                const nextChunk = buildProgression({ ...params, sequenceLength: 4 });
+                const nextChunk = buildProgression({ ...params, sequenceLength: 4, previousChord: prog.at(-1)?.at(-1) ?? null });
                 const newProg = [...prog, ...nextChunk];
                 progressionRef.current = newProg;
                 setCurrentProgression(newProg);

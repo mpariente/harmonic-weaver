@@ -196,6 +196,7 @@ export function buildProgression({
     doubleBarsEnabled = false,
     doubleBarsPercent = 20,
     subProgressions = SUB_PROGRESSIONS,
+    previousChord = null,
 }) {
     const availableNotes = selectedKey === 'none'
         ? NOTES
@@ -206,16 +207,26 @@ export function buildProgression({
     );
 
     const bars = []; // string[][]
+    let lastChord = previousChord; // last chord emitted, to avoid immediate repeats
+
+    // Draw a random chord that differs from the previous one. Capped so a tiny
+    // chord pool (e.g. a single note + type) can't loop forever.
+    const drawChord = () => {
+        let chord;
+        for (let attempt = 0; attempt < 20; attempt++) {
+            chord = generateRandomChord(availableNotes, selectedTypes, slashChordSettings);
+            if (chord !== lastChord) break;
+        }
+        lastChord = chord;
+        return chord;
+    };
 
     const addRandomBar = () => {
         if (selectedTypes.length === 0) return;
         if (doubleBarsEnabled && Math.random() * 100 < doubleBarsPercent) {
-            bars.push([
-                generateRandomChord(availableNotes, selectedTypes, slashChordSettings),
-                generateRandomChord(availableNotes, selectedTypes, slashChordSettings),
-            ]);
+            bars.push([drawChord(), drawChord()]);
         } else {
-            bars.push([generateRandomChord(availableNotes, selectedTypes, slashChordSettings)]);
+            bars.push([drawChord()]);
         }
     };
 
@@ -228,6 +239,7 @@ export function buildProgression({
                 const subProg = generateSubProgression(subType, startKey, subProgressions);
                 const toAdd = Math.min(subProg.length, remaining);
                 subProg.slice(0, toAdd).forEach(chord => bars.push([chord]));
+                lastChord = subProg[toAdd - 1] ?? lastChord;
                 remaining -= toAdd;
             } else {
                 addRandomBar();
