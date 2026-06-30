@@ -10,7 +10,7 @@ export const CHORD_SYMBOLS = {
     b5: ['ø7'],
     dim: ['°7'],
     aug: ['+'],
-    sus4: ['sus'],
+    sus4: ['sus4'],
     '9': ['9'],
     '13': ['13'],
     b9: ['7♭9']
@@ -42,7 +42,7 @@ export const CHORD_GROUPS = {
         types: [
             { id: 'dim', label: 'Diminished', symbol: 'C°7' },
             { id: 'aug', label: 'Augmented', symbol: 'C+' },
-            { id: 'sus4', label: 'Suspended 4th', symbol: 'Csus' }
+            { id: 'sus4', label: 'Suspended 4th', symbol: 'Csus4' }
         ]
     }
 };

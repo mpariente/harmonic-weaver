@@ -18,7 +18,7 @@ import SavedProgressions from '../components/chord-generator/SavedProgressions';
 import Metronome from '../components/chord-generator/Metronome';
 
 export default function ChordGenerator() {
-    const [selectedTypes, setSelectedTypes] = useState(['maj', 'min', 'maj7', '7']);
+    const [selectedTypes, setSelectedTypes] = useState(['maj7', '7', 'min7']);
     const [chordGroupSettings, setChordGroupSettings] = useState({
         major: true, minor: true, others: false
     });
@@ -42,12 +42,12 @@ export default function ChordGenerator() {
         () => buildSubProgressionsMap(subProgressionsList),
         [subProgressionsList]
     );
-    const [sequenceLength, setSequenceLength] = useState(16);
+    const [sequenceLength, setSequenceLength] = useState(32);
     const [selectedKey, setSelectedKey] = useState('none');
     const [doubleBarsEnabled, setDoubleBarsEnabled] = useState(false);
     const [doubleBarsPercent, setDoubleBarsPercent] = useState(20);
-    const [bassEnabled, setBassEnabled] = useState(false);
-    const [metronomeSound, setMetronomeSound] = useState(true);
+    const [bassEnabled, setBassEnabled] = useState(true);
+    const [metronomeSound, setMetronomeSound] = useState(false);
 
     // progression: string[][] (array of bars, each bar has 1-2 chord strings)
     const [currentProgression, setCurrentProgression] = useState([]);
@@ -60,7 +60,7 @@ export default function ChordGenerator() {
     const [progressionName, setProgressionName] = useState('');
     const [showParameters, setShowParameters] = useState(false);
     const [wakeLock, setWakeLock] = useState(null);
-    const [isInfiniteMode, setIsInfiniteMode] = useState(false);
+    const [isInfiniteMode, setIsInfiniteMode] = useState(true);
 
     // Refs for use inside onBeat callback (avoids stale closures)
     const isPlayingRef = useRef(false);
@@ -561,7 +561,6 @@ export default function ChordGenerator() {
                             onPlayToggle={togglePlayback}
                             onSave={() => setShowSaveDialog(true)}
                             onCopy={handleCopyProgression}
-                            onShare={handleShareProgression}
                             onExportIReal={handleExportIReal}
                             currentBarIndex={currentBarIndex}
                             currentSubChordIndex={currentSubChordIndex}

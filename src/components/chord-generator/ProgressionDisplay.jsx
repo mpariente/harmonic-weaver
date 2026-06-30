@@ -2,7 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Play, Pause, Save, Copy, Share2, Repeat2, ExternalLink } from 'lucide-react';
+import { Play, Pause, Save, Copy, Repeat2, ExternalLink } from 'lucide-react';
 import { useIsMobile } from '@/hooks/useIsMobile';
 
 const BassIcon = () => (
@@ -49,7 +49,6 @@ export default function ProgressionDisplay({
     onPlayToggle,
     onSave,
     onCopy,
-    onShare,
     onExportIReal,
     currentBarIndex = -1,
     currentSubChordIndex = 0,
@@ -141,17 +140,6 @@ export default function ProgressionDisplay({
                         <Copy className="w-4 h-4 md:mr-2" />
                         <span className="hidden md:inline">Copy</span>
                     </Button>
-                    {onShare && (
-                        <Button
-                            onClick={onShare}
-                            variant="outline"
-                            className="border-slate-600 text-slate-200 hover:bg-slate-700 px-3 md:px-4"
-                            size="sm"
-                        >
-                            <Share2 className="w-4 h-4 md:mr-2" />
-                            <span className="hidden md:inline">Share</span>
-                        </Button>
-                    )}
                     {onExportIReal && (
                         <Button
                             onClick={onExportIReal}
