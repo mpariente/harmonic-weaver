@@ -47,22 +47,63 @@ export const CHORD_GROUPS = {
     }
 };
 
-// Unified sub-progression definitions: UI fields (label, description) + logic fields (pattern, degrees)
+// Semitone offsets of each major-scale degree (I..VII) from the tonic.
+const MAJOR_SCALE_SEMITONES = [0, 2, 4, 5, 7, 9, 11];
+
+// Roman-numeral labels for degrees 1..7. Accidentals shift the printed numeral.
+const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+const ACCIDENTAL_SYMBOLS = { '-1': '♭', '0': '', '1': '♯' };
+const MINOR_TYPE_IDS = ['min', 'min7', 'b5', 'dim'];
+
+// Flat list of every chord type (id + human label + notation symbol), for the
+// quality picker in the custom sub-progression editor.
+export const CHORD_TYPE_OPTIONS = Object.values(CHORD_GROUPS).flatMap(group =>
+    group.types.map(type => ({ id: type.id, label: type.label, symbol: CHORD_SYMBOLS[type.id][0] }))
+);
+
+// A custom sub-progression is authored as steps: { degree: 1-7, accidental: -1|0|1, typeId }.
+// Render one step as a roman-numeral chord symbol, e.g. { degree: 7, accidental: -1, typeId: '7' } → "♭VII7".
+export function stepToRoman(step) {
+    const base = ROMAN_NUMERALS[step.degree - 1] ?? '?';
+    const numeral = MINOR_TYPE_IDS.includes(step.typeId) ? base.toLowerCase() : base;
+    const symbol = CHORD_SYMBOLS[step.typeId]?.[0] ?? '';
+    return `${ACCIDENTAL_SYMBOLS[step.accidental] ?? ''}${numeral}${symbol}`;
+}
+
+// Display label for a whole step sequence, e.g. "ii−7 V7 IΔ7".
+export const stepsToLabel = (steps) => steps.map(stepToRoman).join(' ');
+
+// Convert a persisted custom record (with .steps) into a SUB_PROGRESSIONS_LIST entry.
+export function customToListEntry(record) {
+    return {
+        id: record.id,
+        label: stepsToLabel(record.steps),
+        description: record.name,
+        pattern: record.steps.map(s => CHORD_SYMBOLS[s.typeId]?.[0] ?? ''),
+        degrees: record.steps.map(s => s.degree),
+        accidentals: record.steps.map(s => s.accidental),
+        custom: true,
+    };
+}
+
+// Build the keyed generation map from a list (skips any entry without a pattern).
+export const buildSubProgressionsMap = (list) => Object.fromEntries(
+    list
+        .filter(p => p.pattern)
+        .map(p => [p.id, { name: p.label, pattern: p.pattern, degrees: p.degrees, accidentals: p.accidentals }])
+);
+
+// Unified sub-progression definitions: UI fields (label, description) + logic fields (pattern, degrees, accidentals)
 export const SUB_PROGRESSIONS_LIST = [
     { id: 'ii-V-I',     label: 'ii−7 V7 IΔ7',       description: 'Classic major ii-V-I',  pattern: ['−7', '7', 'Δ7'],       degrees: [2, 5, 1] },
     { id: 'ii-V',       label: 'ii−7 V7',             description: 'ii-V cadence',           pattern: ['−7', '7'],             degrees: [2, 5] },
     { id: 'ii-V-i',     label: 'iiø7 V7alt i−7',      description: 'Minor ii-V-i',           pattern: ['ø7', '7alt', '−7'],    degrees: [2, 5, 1] },
-    { id: 'IV-VII-I',   label: 'IV−7 bVII7 IΔ7',      description: 'Modal progression',      pattern: ['−7', '7', 'Δ7'],       degrees: [4, 7, 1] },
-    { id: 'iii-VI-ii-V',label: 'iii−7 VI7 ii−7 V7',   description: 'Extended progression',   pattern: ['−7', '7', '−7', '7'],  degrees: [3, 6, 2, 5] },
-    { id: 'random',     label: 'Random',               description: 'Random chords only' }
+    { id: 'IV-VII-I',   label: 'IV−7 ♭VII7 IΔ7',      description: 'Modal progression',      pattern: ['−7', '7', 'Δ7'],       degrees: [4, 7, 1], accidentals: [0, -1, 0] },
+    { id: 'iii-VI-ii-V',label: 'iii−7 VI7 ii−7 V7',   description: 'Extended progression',   pattern: ['−7', '7', '−7', '7'],  degrees: [3, 6, 2, 5] }
 ];
 
-// Keyed map for generation logic (excludes 'random' which has no pattern/degrees)
-export const SUB_PROGRESSIONS = Object.fromEntries(
-    SUB_PROGRESSIONS_LIST
-        .filter(p => p.pattern)
-        .map(p => [p.id, { name: p.label, pattern: p.pattern, degrees: p.degrees }])
-);
+// Keyed map for generation logic
+export const SUB_PROGRESSIONS = buildSubProgressionsMap(SUB_PROGRESSIONS_LIST);
 
 const INTERVAL_MAPPINGS = {
     majorThird: {
@@ -123,26 +164,18 @@ export function generateRandomChord(availableNotes, selectedTypes, slashChordSet
     return chord;
 }
 
-export function generateSubProgression(subType, startingKey) {
-    const template = SUB_PROGRESSIONS[subType];
+export function generateSubProgression(subType, startingKey, subProgressions = SUB_PROGRESSIONS) {
+    const template = subProgressions[subType];
     if (!template) return [];
 
     const keyIndex = NOTES.indexOf(startingKey);
-    const scale = generateScale(keyIndex);
-    const progression = [];
 
-    template.degrees.forEach((degree, index) => {
-        let noteIndex;
-        if (subType === 'IV-VII-I' && degree === 7) {
-            // bVII: minor seventh from root (10 semitones)
-            noteIndex = (keyIndex + 10) % 12;
-        } else {
-            noteIndex = NOTES.indexOf(scale[degree - 1]);
-        }
-        progression.push(`${NOTES[noteIndex]}${template.pattern[index]}`);
+    return template.degrees.map((degree, index) => {
+        const accidental = template.accidentals?.[index] ?? 0;
+        const semitone = MAJOR_SCALE_SEMITONES[degree - 1] + accidental;
+        const noteIndex = ((keyIndex + semitone) % 12 + 12) % 12;
+        return `${NOTES[noteIndex]}${template.pattern[index]}`;
     });
-
-    return progression;
 }
 
 // Normalize a saved/shared progression to the current string[][] (bars) format.
@@ -162,13 +195,14 @@ export function buildProgression({
     slashChordSettings,
     doubleBarsEnabled = false,
     doubleBarsPercent = 20,
+    subProgressions = SUB_PROGRESSIONS,
 }) {
     const availableNotes = selectedKey === 'none'
         ? NOTES
         : generateScale(NOTES.indexOf(selectedKey));
 
     const enabledSubProgressions = Object.keys(subProgressionSettings).filter(
-        key => subProgressionSettings[key] && key !== 'random'
+        key => subProgressionSettings[key]
     );
 
     const bars = []; // string[][]
@@ -185,15 +219,13 @@ export function buildProgression({
         }
     };
 
-    if (subProgressionSettings.random) {
-        for (let i = 0; i < sequenceLength; i++) addRandomBar();
-    } else if (enabledSubProgressions.length > 0) {
+    if (enabledSubProgressions.length > 0) {
         let remaining = sequenceLength;
         while (remaining > 0) {
             if (remaining >= 2 && Math.random() < 0.4) {
                 const subType = enabledSubProgressions[Math.floor(Math.random() * enabledSubProgressions.length)];
                 const startKey = availableNotes[Math.floor(Math.random() * availableNotes.length)];
-                const subProg = generateSubProgression(subType, startKey);
+                const subProg = generateSubProgression(subType, startKey, subProgressions);
                 const toAdd = Math.min(subProg.length, remaining);
                 subProg.slice(0, toAdd).forEach(chord => bars.push([chord]));
                 remaining -= toAdd;

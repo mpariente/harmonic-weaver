@@ -2,7 +2,7 @@
 import { openDB } from 'idb';
 
 const DB_NAME = 'harmony-weaver';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const dbPromise = openDB(DB_NAME, DB_VERSION, {
     upgrade(db) {
@@ -10,6 +10,10 @@ const dbPromise = openDB(DB_NAME, DB_VERSION, {
             const store = db.createObjectStore('progressions', { keyPath: 'id' });
             store.createIndex('created_date', 'created_date');
             store.createIndex('is_favorite', 'is_favorite');
+        }
+        if (!db.objectStoreNames.contains('sub_progressions')) {
+            const store = db.createObjectStore('sub_progressions', { keyPath: 'id' });
+            store.createIndex('created_date', 'created_date');
         }
     }
 });
@@ -102,3 +106,4 @@ function buildEntity(storeName) {
 }
 
 export const ChordProgression = buildEntity('progressions');
+export const SubProgression = buildEntity('sub_progressions');

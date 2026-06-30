@@ -1,13 +1,13 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChordProgression } from '@/api/entities';
+import { ChordProgression, SubProgression } from '@/api/entities';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/use-toast';
 import { Music, Sparkles, Save, Shuffle, ChevronDown } from 'lucide-react';
 import { buildShareUrl, buildIRealUrl, decodeProgressionFromHash } from '@/lib/sharing';
-import { CHORD_GROUPS, buildProgression, normalizeProgression } from '@/lib/musicTheory';
+import { CHORD_GROUPS, SUB_PROGRESSIONS_LIST, buildProgression, normalizeProgression, customToListEntry, buildSubProgressionsMap } from '@/lib/musicTheory';
 import { extractChordRoot, scheduleBassNote, loadBassSamples, stopBass } from '@/lib/audioEngine';
 import useMetronome from '@/hooks/useMetronome';
 
@@ -27,8 +27,21 @@ export default function ChordGenerator() {
     });
     const [subProgressionSettings, setSubProgressionSettings] = useState({
         'ii-V-I': false, 'ii-V': false, 'ii-V-i': false,
-        'IV-VII-I': false, 'iii-VI-ii-V': false, 'random': false
+        'IV-VII-I': false, 'iii-VI-ii-V': false
     });
+    const [customSubProgressions, setCustomSubProgressions] = useState([]);
+
+    // Built-in entries followed by user-defined ones.
+    const subProgressionsList = useMemo(
+        () => [...SUB_PROGRESSIONS_LIST, ...customSubProgressions.map(customToListEntry)],
+        [customSubProgressions]
+    );
+
+    // Generation lookup map (built-ins + custom), passed into buildProgression.
+    const subProgressionsMap = useMemo(
+        () => buildSubProgressionsMap(subProgressionsList),
+        [subProgressionsList]
+    );
     const [sequenceLength, setSequenceLength] = useState(16);
     const [selectedKey, setSelectedKey] = useState('none');
     const [doubleBarsEnabled, setDoubleBarsEnabled] = useState(false);
@@ -77,8 +90,9 @@ export default function ChordGenerator() {
             slashChordSettings,
             doubleBarsEnabled,
             doubleBarsPercent,
+            subProgressions: subProgressionsMap,
         };
-    }, [selectedTypes, subProgressionSettings, selectedKey, slashChordSettings, doubleBarsEnabled, doubleBarsPercent]);
+    }, [selectedTypes, subProgressionSettings, selectedKey, slashChordSettings, doubleBarsEnabled, doubleBarsPercent, subProgressionsMap]);
 
     // Called by the metronome scheduler on every quarter note
     const onBeat = useCallback((beat, bar, time, audioCtx) => {
@@ -163,6 +177,7 @@ export default function ChordGenerator() {
 
     useEffect(() => {
         loadSavedProgressions();
+        loadCustomSubProgressions();
 
         const shared = decodeProgressionFromHash();
         if (shared && shared.chords.length > 0) {
@@ -211,6 +226,44 @@ export default function ChordGenerator() {
         }
     };
 
+    const loadCustomSubProgressions = async () => {
+        try {
+            const records = await SubProgression.list('-created_date');
+            setCustomSubProgressions(records);
+        } catch (error) {
+            console.error('Error loading custom sub-progressions:', error);
+        }
+    };
+
+    const handleSaveCustomSubProgression = async ({ id, name, steps }) => {
+        try {
+            if (id) {
+                await SubProgression.update(id, { name, steps });
+            } else {
+                await SubProgression.create({ name, steps });
+            }
+            await loadCustomSubProgressions();
+            toast({ title: 'Sub-progression saved', description: `"${name}" is ready to use.` });
+        } catch (error) {
+            console.error('Error saving custom sub-progression:', error);
+            toast({ title: 'Could not save', description: 'Something went wrong saving the sub-progression.', variant: 'destructive' });
+        }
+    };
+
+    const handleDeleteCustomSubProgression = async (id) => {
+        try {
+            await SubProgression.delete(id);
+            setSubProgressionSettings(prev => {
+                const next = { ...prev };
+                delete next[id];
+                return next;
+            });
+            await loadCustomSubProgressions();
+        } catch (error) {
+            console.error('Error deleting custom sub-progression:', error);
+        }
+    };
+
     const handleTypeChange = (type, checked) => {
         setSelectedTypes(prev => checked ? [...prev, type] : prev.filter(t => t !== type));
     };
@@ -249,6 +302,7 @@ export default function ChordGenerator() {
             slashChordSettings,
             doubleBarsEnabled,
             doubleBarsPercent,
+            subProgressions: subProgressionsMap,
         });
 
         setCurrentProgression(progression);
@@ -457,6 +511,9 @@ export default function ChordGenerator() {
                             onSlashChordChange={handleSlashChordChange}
                             subProgressionSettings={subProgressionSettings}
                             onSubProgressionChange={handleSubProgressionChange}
+                            subProgressionsList={subProgressionsList}
+                            onSaveCustom={handleSaveCustomSubProgression}
+                            onDeleteCustom={handleDeleteCustomSubProgression}
                         />
                     </motion.div>
 

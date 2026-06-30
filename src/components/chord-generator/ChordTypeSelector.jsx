@@ -1,11 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
-import { TrendingUp } from 'lucide-react';
-import { CHORD_GROUPS, SUB_PROGRESSIONS_LIST } from '@/lib/musicTheory';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { TrendingUp, Pencil, Trash2, Plus } from 'lucide-react';
+import { CHORD_GROUPS } from '@/lib/musicTheory';
+import CustomSubProgressionEditor from './CustomSubProgressionEditor';
 
 export default function ChordTypeSelector({
     selectedTypes,
@@ -15,8 +18,19 @@ export default function ChordTypeSelector({
     slashChordSettings,
     onSlashChordChange,
     subProgressionSettings,
-    onSubProgressionChange
+    onSubProgressionChange,
+    subProgressionsList,
+    onSaveCustom,
+    onDeleteCustom
 }) {
+    // null = closed, 'new' = creating, or a record being edited.
+    const [editing, setEditing] = useState(null);
+
+    const handleSave = async (record) => {
+        await onSaveCustom(record);
+        setEditing(null);
+    };
+
     return (
         <div className="space-y-4 md:space-y-6">
             {/* Chord Types */}
@@ -136,29 +150,78 @@ export default function ChordTypeSelector({
                 </div>
 
                 <div className="space-y-3 md:space-y-4">
-                    {SUB_PROGRESSIONS_LIST.map((subProg, index) => (
-                        <motion.div
-                            key={subProg.id}
-                            initial={{ opacity: 0, x: -20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: index * 0.05 }}
-                            className="flex items-center justify-between p-3 md:p-4 rounded-lg bg-slate-800/50 border border-slate-600/30 hover:border-amber-400/30 transition-all duration-300"
-                        >
-                            <div className="flex-1">
-                                <Label className="text-slate-200 font-medium text-sm md:text-base cursor-pointer font-mono">
-                                    {subProg.label}
-                                </Label>
-                                <p className="text-slate-400 text-xs md:text-sm mt-1">
-                                    {subProg.description}
-                                </p>
-                            </div>
-                            <Checkbox
-                                checked={subProgressionSettings[subProg.id]}
-                                onCheckedChange={(checked) => onSubProgressionChange(subProg.id, checked)}
-                                className="border-slate-400 data-[state=checked]:bg-amber-500 data-[state=checked]:border-amber-500"
-                            />
-                        </motion.div>
+                    {subProgressionsList.map((subProg, index) => (
+                        <React.Fragment key={subProg.id}>
+                            <motion.div
+                                initial={{ opacity: 0, x: -20 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                transition={{ delay: index * 0.05 }}
+                                className="flex items-center justify-between gap-2 p-3 md:p-4 rounded-lg bg-slate-800/50 border border-slate-600/30 hover:border-amber-400/30 transition-all duration-300"
+                            >
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2">
+                                        <Label className="text-slate-200 font-medium text-sm md:text-base cursor-pointer font-mono truncate">
+                                            {subProg.label}
+                                        </Label>
+                                        {subProg.custom && (
+                                            <Badge variant="outline" className="border-amber-400/50 text-amber-300 text-[10px] px-1.5 py-0 shrink-0">
+                                                Custom
+                                            </Badge>
+                                        )}
+                                    </div>
+                                    <p className="text-slate-400 text-xs md:text-sm mt-1 truncate">
+                                        {subProg.description}
+                                    </p>
+                                </div>
+                                {subProg.custom && (
+                                    <>
+                                        <Button
+                                            variant="ghost" size="icon"
+                                            onClick={() => setEditing(editing?.id === subProg.id ? null : subProg)}
+                                            className="text-slate-400 hover:text-amber-300 shrink-0 h-8 w-8"
+                                        >
+                                            <Pencil className="w-4 h-4" />
+                                        </Button>
+                                        <Button
+                                            variant="ghost" size="icon"
+                                            onClick={() => onDeleteCustom(subProg.id)}
+                                            className="text-slate-400 hover:text-red-400 shrink-0 h-8 w-8"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </Button>
+                                    </>
+                                )}
+                                <Checkbox
+                                    checked={!!subProgressionSettings[subProg.id]}
+                                    onCheckedChange={(checked) => onSubProgressionChange(subProg.id, checked)}
+                                    className="border-slate-400 data-[state=checked]:bg-amber-500 data-[state=checked]:border-amber-500 shrink-0"
+                                />
+                            </motion.div>
+                            {editing?.id === subProg.id && (
+                                <CustomSubProgressionEditor
+                                    initial={editing}
+                                    onSave={handleSave}
+                                    onCancel={() => setEditing(null)}
+                                />
+                            )}
+                        </React.Fragment>
                     ))}
+
+                    {editing === 'new' ? (
+                        <CustomSubProgressionEditor
+                            initial={null}
+                            onSave={handleSave}
+                            onCancel={() => setEditing(null)}
+                        />
+                    ) : (
+                        <Button
+                            variant="outline"
+                            onClick={() => setEditing('new')}
+                            className="w-full bg-slate-800/50 border-dashed border-slate-600 text-slate-200 hover:border-amber-400/50 hover:text-amber-300"
+                        >
+                            <Plus className="w-4 h-4 mr-2" /> Add custom sub-progression
+                        </Button>
+                    )}
                 </div>
             </Card>
         </div>
