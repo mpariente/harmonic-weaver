@@ -1,7 +1,5 @@
 // --- Note / pitch-class helpers ---------------------------------------------
 
-// Pitch-class index (0 = C … 11 = B), keyed by the ASCII spelling used in the
-// sample file names.
 const PC_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 // Map any spelling we might receive (unicode ♭/♯ from the app, or ASCII b/#)
@@ -25,6 +23,48 @@ export function extractChordRoot(chord) {
     const main = chord.includes('/') ? chord.split('/')[0] : chord;
     const m = main.match(/^([A-G][♭#♯b]?)/);
     return m ? m[1] : null;
+}
+
+// Chord symbol suffix → type ID (matches CHORD_SYMBOLS in musicTheory.js)
+const SYMBOL_TO_TYPE = {
+    '': 'maj', '−': 'min', 'Δ7': 'maj7', '7': '7', '7alt': '7alt',
+    '−7': 'min7', 'ø7': 'b5', '°7': 'dim', '+': 'aug', 'sus': 'sus4',
+    '9': '9', '13': '13', '7♭9': 'b9',
+};
+
+function parseChord(chordString) {
+    const slashIdx = chordString.indexOf('/');
+    const main = slashIdx >= 0 ? chordString.slice(0, slashIdx) : chordString;
+    const bass = slashIdx >= 0 ? chordString.slice(slashIdx + 1) : null;
+    const rootMatch = main.match(/^([A-G][♭#♯b]?)/);
+    if (!rootMatch) return null;
+    const root = rootMatch[1];
+    const type = SYMBOL_TO_TYPE[main.slice(root.length)] ?? 'maj';
+    return { root, type, bass };
+}
+
+// Semitones above root for the chord's fifth: diminished (6), augmented (8), or perfect (7)
+function getFifthPC(rootPC, chordType) {
+    if (chordType === 'dim' || chordType === 'b5') return (rootPC + 6) % 12;
+    if (chordType === 'aug') return (rootPC + 8) % 12;
+    return (rootPC + 7) % 12;
+}
+
+// Pick a MIDI number for the fifth PC, randomly choosing above or below prevMidi when both
+// are within the sample range.
+function fifthMidi(fifthPC, prevMidi) {
+    const candidates = [];
+    for (let midi = MIDI_LOW; midi <= MIDI_HIGH; midi++) {
+        if (midi % 12 === fifthPC) candidates.push(midi);
+    }
+    if (candidates.length === 0) return null;
+    if (prevMidi == null) return candidates[Math.floor(candidates.length / 2)];
+    const above = candidates.filter(m => m > prevMidi);
+    const below = candidates.filter(m => m <= prevMidi);
+    if (above.length > 0 && below.length > 0) {
+        return Math.random() < 0.5 ? above[0] : below[below.length - 1];
+    }
+    return above.length > 0 ? above[0] : below[below.length - 1];
 }
 
 function pitchClassOf(noteName) {
@@ -142,6 +182,21 @@ export function stopBass(audioCtx) {
     releaseActive(audioCtx.currentTime + RELEASE_SEC);
 }
 
+function scheduleBassMidi(audioCtx, midi, time, prevRef) {
+    if (prevRef) prevRef.current = midi;
+    const sample = samples.get(midi);
+    if (!sample) return;
+    releaseActive(time);
+    const src = audioCtx.createBufferSource();
+    src.buffer = sample.buffer;
+    const gain = audioCtx.createGain();
+    gain.gain.value = 0.9;
+    src.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start(time, sample.onset);
+    activeVoice = { source: src, gain };
+}
+
 // Schedule a bass note at `time`. `prevRef` is a ref-like object ({ current })
 // holding the MIDI number of the last note played, used for voice leading and
 // updated in place.
@@ -150,21 +205,28 @@ export function scheduleBassNote(audioCtx, noteName, time, prevRef) {
     if (pc == null) return;
     const midi = closestMidi(pc, prevRef?.current ?? null);
     if (midi == null) return;
-    if (prevRef) prevRef.current = midi;
+    scheduleBassMidi(audioCtx, midi, time, prevRef);
+}
 
-    const sample = samples.get(midi);
-    if (!sample) return; // samples not loaded yet
+// Beat 1: for slash chords play the slash bass; for regular chords play the root.
+export function scheduleBeat1Bass(audioCtx, chordString, time, prevRef) {
+    const parsed = parseChord(chordString);
+    if (!parsed) return;
+    scheduleBassNote(audioCtx, parsed.bass ?? parsed.root, time, prevRef);
+}
 
-    // Silence the previous note right as this one begins.
-    releaseActive(time);
-
-    const src = audioCtx.createBufferSource();
-    src.buffer = sample.buffer;
-    const gain = audioCtx.createGain();
-    gain.gain.value = 0.9;
-    src.connect(gain);
-    gain.connect(audioCtx.destination);
-    // Skip the leading silence so the attack lands precisely on `time`.
-    src.start(time, sample.onset);
-    activeVoice = { source: src, gain };
+// Beat 3, single-chord bar: play the fifth (dim/aug as appropriate); for slash
+// chords play the chord root instead.
+export function scheduleBeat3Bass(audioCtx, chordString, time, prevRef) {
+    const parsed = parseChord(chordString);
+    if (!parsed) return;
+    if (parsed.bass) {
+        scheduleBassNote(audioCtx, parsed.root, time, prevRef);
+        return;
+    }
+    const rootPC = pitchClassOf(parsed.root);
+    if (rootPC === null) return;
+    const midi = fifthMidi(getFifthPC(rootPC, parsed.type), prevRef?.current ?? null);
+    if (midi === null) return;
+    scheduleBassMidi(audioCtx, midi, time, prevRef);
 }

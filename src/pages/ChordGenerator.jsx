@@ -8,7 +8,7 @@ import { toast } from '@/components/ui/use-toast';
 import { Music, Sparkles, Save, Shuffle, ChevronDown } from 'lucide-react';
 import { buildShareUrl, buildIRealUrl, decodeProgressionFromHash } from '@/lib/sharing';
 import { CHORD_GROUPS, buildProgression, normalizeProgression } from '@/lib/musicTheory';
-import { extractChordRoot, scheduleBassNote, loadBassSamples, stopBass } from '@/lib/audioEngine';
+import { scheduleBeat1Bass, scheduleBeat3Bass, loadBassSamples, stopBass } from '@/lib/audioEngine';
 import useMetronome from '@/hooks/useMetronome';
 
 import ChordTypeSelector from '../components/chord-generator/ChordTypeSelector';
@@ -103,8 +103,7 @@ export default function ChordGenerator() {
                     setCurrentBarIndex(newBarInProg);
                     setCurrentSubChordIndex(0);
                     if (bassEnabledRef.current) {
-                        const root = extractChordRoot(newProg[newBarInProg][0]);
-                        if (root) scheduleBassNote(audioCtx, root, time, bassPrevMidiRef);
+                        scheduleBeat1Bass(audioCtx, newProg[newBarInProg][0], time, bassPrevMidiRef);
                     }
                     return;
                 }
@@ -133,8 +132,7 @@ export default function ChordGenerator() {
             setCurrentSubChordIndex(0);
 
             if (bassEnabledRef.current) {
-                const root = extractChordRoot(prog[barInProg][0]);
-                if (root) scheduleBassNote(audioCtx, root, time, bassPrevMidiRef);
+                scheduleBeat1Bass(audioCtx, prog[barInProg][0], time, bassPrevMidiRef);
             }
         }
 
@@ -150,9 +148,13 @@ export default function ChordGenerator() {
             }
 
             if (bassEnabledRef.current) {
-                const chordInBar = barData[barData.length > 1 ? 1 : 0];
-                const root = extractChordRoot(chordInBar);
-                if (root) scheduleBassNote(audioCtx, root, time, bassPrevMidiRef);
+                if (barData.length > 1) {
+                    // Double bar: beat 3 plays root (or slash bass) of the second chord
+                    scheduleBeat1Bass(audioCtx, barData[1], time, bassPrevMidiRef);
+                } else {
+                    // Single bar: beat 3 plays the fifth of the chord
+                    scheduleBeat3Bass(audioCtx, barData[0], time, bassPrevMidiRef);
+                }
             }
         }
     }, []);
