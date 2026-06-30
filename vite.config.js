@@ -36,7 +36,19 @@ export default defineConfig({
                 ]
             },
             workbox: {
-                globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}']
+                globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+                // Bass samples (~1.2 MB) are cached on first use rather than
+                // precached, so they stay available offline without bloating install.
+                runtimeCaching: [
+                    {
+                        urlPattern: ({ url }) => url.pathname.endsWith('.mp3'),
+                        handler: 'CacheFirst',
+                        options: {
+                            cacheName: 'bass-samples',
+                            expiration: { maxEntries: 40 }
+                        }
+                    }
+                ]
             },
             devOptions: {
                 enabled: false

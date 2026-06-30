@@ -4,7 +4,6 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Play, Pause, Save, Copy, Share2, Repeat2, ExternalLink } from 'lucide-react';
 import { useIsMobile } from '@/hooks/useIsMobile';
-import { BASS_VOICES } from '@/lib/audioEngine';
 
 const BassIcon = () => (
     <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -56,8 +55,6 @@ export default function ProgressionDisplay({
     currentSubChordIndex = 0,
     bassEnabled = false,
     onBassToggle,
-    bassVoice = 0,
-    onBassVoiceChange,
     isInfiniteMode = false,
     onInfiniteModeToggle,
 }) {
@@ -119,33 +116,20 @@ export default function ProgressionDisplay({
                     )}
 
                     {onBassToggle && (
-                        <div className="flex items-center gap-1">
-                            <Button
-                                onClick={onBassToggle}
-                                size="sm"
-                                variant="outline"
-                                className={`px-3 border transition-colors ${
-                                    bassEnabled
-                                        ? 'border-amber-500 text-amber-400 bg-amber-500/10 hover:bg-amber-500/20'
-                                        : 'border-slate-600 text-slate-400 hover:bg-slate-700'
-                                }`}
-                                title="Play bass on beats 1 & 3"
-                            >
-                                <BassIcon />
-                                <span className="hidden md:inline ml-2">Bass</span>
-                            </Button>
-                            {bassEnabled && (
-                                <select
-                                    value={bassVoice}
-                                    onChange={(e) => onBassVoiceChange?.(Number(e.target.value))}
-                                    className="h-8 rounded-md border border-slate-600 bg-slate-800 text-slate-200 text-xs px-1 focus:outline-none focus:border-amber-500"
-                                >
-                                    {BASS_VOICES.map((v, i) => (
-                                        <option key={v.id} value={i}>{v.label}</option>
-                                    ))}
-                                </select>
-                            )}
-                        </div>
+                        <Button
+                            onClick={onBassToggle}
+                            size="sm"
+                            variant="outline"
+                            className={`px-3 border transition-colors ${
+                                bassEnabled
+                                    ? 'border-amber-500 text-amber-400 bg-amber-500/10 hover:bg-amber-500/20'
+                                    : 'border-slate-600 text-slate-400 hover:bg-slate-700'
+                            }`}
+                            title="Play bass on beats 1 & 3"
+                        >
+                            <BassIcon />
+                            <span className="hidden md:inline ml-2">Bass</span>
+                        </Button>
                     )}
 
                     <Button

@@ -143,5 +143,5 @@ export default function useMetronome({ onBeat, soundEnabled = true } = {}) {
         };
     }, []);
 
-    return { bpm, setBpm, isRunning, start, stop, tap, currentBeat };
+    return { bpm, setBpm, isRunning, start, stop, tap, currentBeat, getAudioCtx };
 }

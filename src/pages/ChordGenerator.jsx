@@ -8,7 +8,7 @@ import { toast } from '@/components/ui/use-toast';
 import { Music, Sparkles, Save, Shuffle, ChevronDown } from 'lucide-react';
 import { buildShareUrl, buildIRealUrl, decodeProgressionFromHash } from '@/lib/sharing';
 import { CHORD_GROUPS, buildProgression, normalizeProgression } from '@/lib/musicTheory';
-import { extractChordRoot, scheduleBassNote } from '@/lib/audioEngine';
+import { extractChordRoot, scheduleBassNote, loadBassSamples, stopBass } from '@/lib/audioEngine';
 import useMetronome from '@/hooks/useMetronome';
 
 import ChordTypeSelector from '../components/chord-generator/ChordTypeSelector';
@@ -34,7 +34,6 @@ export default function ChordGenerator() {
     const [doubleBarsEnabled, setDoubleBarsEnabled] = useState(false);
     const [doubleBarsPercent, setDoubleBarsPercent] = useState(20);
     const [bassEnabled, setBassEnabled] = useState(false);
-    const [bassVoice, setBassVoice] = useState(0);
     const [metronomeSound, setMetronomeSound] = useState(true);
 
     // progression: string[][] (array of bars, each bar has 1-2 chord strings)
@@ -54,17 +53,20 @@ export default function ChordGenerator() {
     const isPlayingRef = useRef(false);
     const progressionRef = useRef([]);
     const bassEnabledRef = useRef(false);
-    const bassVoiceRef = useRef(0);
+    const bassPrevMidiRef = useRef(null); // last bass MIDI note, for voice leading
     const playbackStartBarRef = useRef(0);
     const stopMetronomeRef = useRef(null);
+    const getAudioCtxRef = useRef(null);
     const isInfiniteModeRef = useRef(false);
     const genParamsRef = useRef({});
     const windowSizeRef = useRef(0);       // fixed bar count that triggers the shift
     const lookaheadAppendedRef = useRef(false); // whether we've appended the lookahead chunk
 
     useEffect(() => { progressionRef.current = currentProgression; }, [currentProgression]);
-    useEffect(() => { bassEnabledRef.current = bassEnabled; }, [bassEnabled]);
-    useEffect(() => { bassVoiceRef.current = bassVoice; }, [bassVoice]);
+    useEffect(() => {
+        bassEnabledRef.current = bassEnabled;
+        if (bassEnabled) loadBassSamples(getAudioCtxRef.current());
+    }, [bassEnabled]);
     useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
     useEffect(() => { isInfiniteModeRef.current = isInfiniteMode; }, [isInfiniteMode]);
     useEffect(() => {
@@ -102,7 +104,7 @@ export default function ChordGenerator() {
                     setCurrentSubChordIndex(0);
                     if (bassEnabledRef.current) {
                         const root = extractChordRoot(newProg[newBarInProg][0]);
-                        if (root) scheduleBassNote(audioCtx, root, time, bassVoiceRef.current);
+                        if (root) scheduleBassNote(audioCtx, root, time, bassPrevMidiRef);
                     }
                     return;
                 }
@@ -111,6 +113,7 @@ export default function ChordGenerator() {
                 setIsPlaying(false);
                 setCurrentBarIndex(-1);
                 setCurrentSubChordIndex(0);
+                if (bassEnabledRef.current) stopBass(audioCtx);
                 stopMetronomeRef.current?.();
                 return;
             }
@@ -131,7 +134,7 @@ export default function ChordGenerator() {
 
             if (bassEnabledRef.current) {
                 const root = extractChordRoot(prog[barInProg][0]);
-                if (root) scheduleBassNote(audioCtx, root, time, bassVoiceRef.current);
+                if (root) scheduleBassNote(audioCtx, root, time, bassPrevMidiRef);
             }
         }
 
@@ -149,13 +152,14 @@ export default function ChordGenerator() {
             if (bassEnabledRef.current) {
                 const chordInBar = barData[barData.length > 1 ? 1 : 0];
                 const root = extractChordRoot(chordInBar);
-                if (root) scheduleBassNote(audioCtx, root, time, bassVoiceRef.current);
+                if (root) scheduleBassNote(audioCtx, root, time, bassPrevMidiRef);
             }
         }
     }, []);
 
     const metronome = useMetronome({ onBeat, soundEnabled: metronomeSound });
     stopMetronomeRef.current = metronome.stop;
+    getAudioCtxRef.current = metronome.getAudioCtx;
 
     useEffect(() => {
         loadSavedProgressions();
@@ -260,6 +264,7 @@ export default function ChordGenerator() {
         playbackStartBarRef.current = 0;
         windowSizeRef.current = currentProgression.length;
         lookaheadAppendedRef.current = false;
+        bassPrevMidiRef.current = null;
         isPlayingRef.current = true;
         setIsPlaying(true);
         setCurrentBarIndex(0);
@@ -272,6 +277,7 @@ export default function ChordGenerator() {
         setIsPlaying(false);
         setCurrentBarIndex(-1);
         setCurrentSubChordIndex(0);
+        if (bassEnabledRef.current) stopBass(metronome.getAudioCtx());
         metronome.stop();
     };
 
@@ -346,7 +352,7 @@ export default function ChordGenerator() {
         document.body.appendChild(a);
         a.click();
         a.remove();
-        toast({ title: 'Opening in iReal Pro', description: 'If nothing happens, make sure iReal Pro is installed.' });
+        toast({ title: 'Opening in iReal Pro', description: url });
     };
 
     const handlePlaySaved = (progression) => {
@@ -502,8 +508,6 @@ export default function ChordGenerator() {
                             currentSubChordIndex={currentSubChordIndex}
                             bassEnabled={bassEnabled}
                             onBassToggle={() => setBassEnabled(prev => !prev)}
-                            bassVoice={bassVoice}
-                            onBassVoiceChange={setBassVoice}
                             isInfiniteMode={isInfiniteMode}
                             onInfiniteModeToggle={() => setIsInfiniteMode(prev => !prev)}
                         />
