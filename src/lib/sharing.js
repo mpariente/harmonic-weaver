@@ -116,12 +116,14 @@ export function buildIRealUrl({ name, key, chords }) {
     // Each bar becomes one measure; a two-chord bar is two space-separated chords.
     const measures = chords.map(bar => bar.map(chordToIReal).join(' '));
 
-    let body = '{T44*A';
+    // iReal Pro auto-wraps measures onto rows of 4 using its fixed cell grid,
+    // so we must NOT inject any glyph at the 4-bar boundary. A 'Y' (vertical
+    // spacer) or an extra barline there adds a stray cell that desyncs the
+    // grid and produces the broken "jump after 4 bars" layout.
+    let body = '[T44*A';
     measures.forEach((measure, i) => {
         if (i > 0) body += '|';
         body += `${measure} `;
-        // Cosmetic row break every 4 bars to mirror the on-screen layout.
-        if ((i + 1) % 4 === 0 && i < measures.length - 1) body += 'Y';
     });
     body += 'Z';
 
