@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Play, Pause, Save, Copy, Repeat2, ExternalLink } from 'lucide-react';
-import { useIsMobile } from '@/hooks/useIsMobile';
 
 const BassIcon = () => (
     <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -14,9 +13,9 @@ const BassIcon = () => (
 );
 
 function formatChordJSX(chord, small = false) {
-    const rs = small ? 'text-xl md:text-2xl' : 'text-2xl md:text-3xl';
-    const es = small ? 'text-sm md:text-base' : 'text-base md:text-xl';
-    const ss = small ? 'text-lg md:text-xl' : 'text-xl md:text-2xl';
+    const rs = small ? 'text-sm md:text-2xl' : 'text-lg md:text-3xl';
+    const es = small ? 'text-[0.6rem] md:text-base' : 'text-xs md:text-xl';
+    const ss = small ? 'text-xs md:text-xl' : 'text-base md:text-2xl';
 
     if (chord.includes('/')) {
         const [main, bassNote] = chord.split('/');
@@ -57,7 +56,6 @@ export default function ProgressionDisplay({
     isInfiniteMode = false,
     onInfiniteModeToggle,
 }) {
-    const isMobile = useIsMobile();
 
     if (!progression || progression.length === 0) {
         return (
@@ -69,7 +67,7 @@ export default function ProgressionDisplay({
         );
     }
 
-    const barsPerRow = isMobile ? 2 : 4;
+    const barsPerRow = 4;
     const rows = [];
     for (let i = 0; i < progression.length; i += barsPerRow) {
         rows.push(progression.slice(i, i + barsPerRow));
@@ -78,7 +76,7 @@ export default function ProgressionDisplay({
     const totalChords = progression.reduce((sum, bar) => sum + bar.length, 0);
 
     return (
-        <Card className="p-4 md:p-8 bg-gradient-to-br from-slate-900 to-slate-800 border-slate-700 font-serif">
+        <Card className="p-3 md:p-8 bg-gradient-to-br from-slate-900 to-slate-800 border-slate-700 font-serif">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 md:mb-8 gap-4">
                 <h3 className="text-lg md:text-2xl font-bold text-amber-400 flex items-center">
                     <span className="w-2 h-2 md:w-3 md:h-3 bg-amber-400 rounded-full mr-2 md:mr-3" />
@@ -172,7 +170,7 @@ export default function ProgressionDisplay({
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: rowIndex * 0.1 }}
-                            className={`grid border-r-2 border-slate-500 ${barsPerRow === 2 ? 'grid-cols-2' : 'grid-cols-4'}`}
+                            className="grid grid-cols-4 border-r-2 border-slate-500"
                         >
                             {row.map((bar, colIndex) => {
                                 const barIndex = rowIndex * barsPerRow + colIndex;
@@ -195,7 +193,7 @@ export default function ProgressionDisplay({
                                             return (
                                                 <div
                                                     key={ci}
-                                                    className={`flex-1 flex items-center justify-center p-2 md:p-4 rounded transition-colors duration-150 ${
+                                                    className={`flex-1 flex items-center justify-center p-1 md:p-4 rounded transition-colors duration-150 ${
                                                         isActiveChord && isDouble ? 'bg-amber-500/20' : ''
                                                     }`}
                                                 >
