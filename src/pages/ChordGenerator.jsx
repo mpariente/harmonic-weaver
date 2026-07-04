@@ -74,6 +74,7 @@ export default function ChordGenerator() {
     const genParamsRef = useRef({});
     const windowSizeRef = useRef(0);       // fixed bar count that triggers the shift
     const lookaheadAppendedRef = useRef(false); // whether we've appended the lookahead chunk
+    const progressionDisplayRef = useRef(null); // for auto-scrolling to generated chords
 
     useEffect(() => { progressionRef.current = currentProgression; }, [currentProgression]);
     useEffect(() => {
@@ -313,6 +314,11 @@ export default function ChordGenerator() {
         const timestamp = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
         const keyText = selectedKey === 'none' ? 'Mixed' : selectedKey;
         setProgressionName(`${keyText} Progression ${timestamp}`);
+
+        // Scroll the generated progression into view after it renders.
+        requestAnimationFrame(() => {
+            progressionDisplayRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
     };
 
     const startPlayback = () => {
@@ -554,7 +560,7 @@ export default function ChordGenerator() {
                     </motion.div>
 
                     {/* Progression display */}
-                    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+                    <motion.div ref={progressionDisplayRef} className="scroll-mt-4" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
                         <ProgressionDisplay
                             progression={currentProgression}
                             isPlaying={isPlaying}
